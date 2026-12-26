@@ -22,10 +22,6 @@ just can't use the admin panel.
 - `projects`: `id`, `title`, `meta`, `category`, `image`, `description`,
   `link?`, `sort_order?`, `updated_at`. `category` is one of the `CATEGORIES`
   values in `src/data/site.ts` (`3d web branding art ai type motion`).
-  The project reader normalizes legacy JSON strings or arrays in `tags` to
-  known categories, falling back to `category` if none match. It normalizes
-  `gallery` to URL/date objects. Pinned projects appear first, then order_index
-  and id. No data migration is needed.
 - `laboratory`: single row `id = 1`, `content`, `updated_at`. Shown as "About me"
   in the UI (the table name stays `laboratory` internally).
 - `contacts`: `id`, `label`, `url`, `sort_order?`.
@@ -38,12 +34,12 @@ Types are in `src/lib/types.ts`; the typed data-access functions
 
 ## The admin panel
 
-- The `/admin` route signs in via Supabase Auth
+- Bottom-right `ADMIN` button. It signs in via Supabase Auth
   (`ADMIN_EMAIL` + the password you type) and opens a side panel.
-- **AdminPanel**: three tabs — projects, laboratory, contacts. Edits
+- **Home** (`AdminPanel`): three tabs — projects, laboratory, contacts. Edits
   write straight to Supabase and update the on-screen list live (shared
   `ProjectsProvider`).
-- Public pages are read-only. Reload them to see saved edits.
+- **Project page** (`ProjectDetail`): edits the single current project.
 - Without Supabase configured, sign-in fails and the panel does nothing.
 
 ## Making edits permanent for everyone WITHOUT Supabase

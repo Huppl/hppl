@@ -1,99 +1,100 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useLang } from "@/lib/i18n";
-import { Icon, Star } from "./Icon";
 
+// Fixed HUD overlay: live clock + timezone, nav, language switcher, bio.
 export function Hud() {
   const { lang, setLang, t } = useLang();
-  const path = usePathname();
-  const [open, setOpen] = useState(false);
-  const [section, setSection] = useState("");
-  const menu = useRef<HTMLButtonElement>(null);
-  const header = useRef<HTMLElement>(null);
+  const [time, setTime] = useState("--:--:--");
+  const [loc, setLoc] = useState("DETECTING...");
+  const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
-    if (path !== "/") return;
-    const targets = ["works", "about", "contact"].map((id) => document.getElementById(id));
-    const update = () => {
-      const active = targets.filter(
-        (el) => el && el.getBoundingClientRect().top < innerHeight * 0.35,
-      );
-      setSection(
-        scrollY + innerHeight >= document.documentElement.scrollHeight - 2
-          ? "contact"
-          : (active.at(-1)?.id ?? ""),
-      );
-    };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
-  }, [path]);
-
-  useEffect(() => {
-    if (!open) return;
-    function escape(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setOpen(false);
-        menu.current?.focus();
+    const tick = () => {
+      const now = new Date();
+      setTime(now.toLocaleTimeString("ru-RU", { hour12: false }));
+      try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        setLoc((tz.split("/")[1] ?? tz).replace("_", " ").toUpperCase());
+      } catch {
+        setLoc("UNKNOWN");
       }
-    }
-    function dismiss(e: Event) {
-      if (!header.current?.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("keydown", escape);
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("focusin", dismiss);
-    return () => {
-      document.removeEventListener("keydown", escape);
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("focusin", dismiss);
     };
-  }, [open]);
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
 
-  const active = path === "/fresh" ? "fresh" : path.startsWith("/project") ? "works" : section;
   return (
-    <header className="masthead" ref={header}>
-      <div className="wrap bar">
-        <Link className="brand" href="/#top" onClick={() => setOpen(false)} aria-label={t("index")}>
-          HPL
-          <Star />
-        </Link>
-        <button
-          className="menu-button circle"
-          aria-controls="menu"
-          aria-expanded={open}
-          aria-label={t(open ? "close" : "menu")}
-          ref={menu}
-          onClick={() => setOpen(!open)}
-        >
-          <Icon name={open ? "close" : "menu"} />
-        </button>
-        <nav id="menu" className={open ? "open" : ""} aria-label={t("menu")}>
-          {["works", "fresh", "about", "contact"].map((key) => (
-            <Link
-              href={key === "fresh" ? "/fresh" : `/#${key}`}
-              key={key}
-              aria-current={active === key ? "location" : undefined}
-              onClick={() => setOpen(false)}
-            >
-              {t(key === "about" ? "laboratory" : key)}
-            </Link>
-          ))}
-        </nav>
-        <div className="languages">
-          {(["ru", "en"] as const).map((l) => (
-            <button key={l} aria-pressed={lang === l} lang={l} onClick={() => setLang(l)}>
-              {l.toUpperCase()}
-            </button>
-          ))}
+    <div className="ui-layer">
+      <div className="ui-row">
+        <div className="ui-block" style={{ textTransform: "uppercase" }}>
+          LOC // <span className="ui-dim">{loc}</span>
+          <br />
+          SYS // <span className="ui-dim">{time}</span>{" "}
+          <span className="red-dot">●</span>
         </div>
-        <Link href="/#contact" className="contact-cta pill" onClick={() => setOpen(false)}>
-          {t("contact")} <Icon name="diagonal" size={16} />
-        </Link>
+        <div className="ui-block" style={{ textAlign: "right", position: "relative" }}>
+          <button
+            className="nav-toggle"
+            onClick={() => setNavOpen((v) => !v)}
+            aria-label="Menu"
+          >
+            ☰
+          </button>
+          <ul className={`clean-list nav-links${navOpen ? " is-open" : ""}`}>
+            <li>
+              <a href="/" onClick={() => setNavOpen(false)}>{t("index")}</a>
+            </li>
+            <li>
+              <a href="/#works" onClick={() => setNavOpen(false)}>{t("works")}</a>
+            </li>
+            <li>
+              <a href="/fresh" onClick={() => setNavOpen(false)}>{t("fresh")}</a>
+            </li>
+            <li>
+              <a href="/#about" onClick={() => setNavOpen(false)}>{t("laboratory")}</a>
+            </li>
+            <li>
+              <a href="/#contact" onClick={() => setNavOpen(false)}>{t("contact")}</a>
+            </li>
+            <li>
+              <button
+                className={`lang-btn${lang === "ru" ? " lang-active" : ""}`}
+                onClick={() => setLang("ru")}
+              >
+                РУ
+              </button>
+              <button
+                className={`lang-btn${lang === "en" ? " lang-active" : ""}`}
+                onClick={() => setLang("en")}
+              >
+                EN
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
-    </header>
+
+      <div className="ui-row">
+        <div className="ui-block ui-dim">
+          <span style={{ color: "var(--text)" }}>{t("current_log")}</span>
+          <br />
+          {t("efir_app")}
+          <br />
+          {t("silver_smoke")}
+          <br />
+          {t("garbage_chic")}
+        </div>
+        <div className="ui-block ui-dim" style={{ textAlign: "right" }}>
+          {t("name")}
+          <br />
+          {t("age")}
+          <br />
+          {t("status")}
+        </div>
+      </div>
+    </div>
   );
 }

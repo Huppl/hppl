@@ -4,7 +4,6 @@
 //
 // The anon/publishable key is safe for the browser (it ships in client JS by
 // design); row-level-security in Supabase gates all writes to the admin user.
-import { CATEGORIES } from "@/data/site";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Contact, GalleryItem, Laboratory, Project } from "@/lib/types";
 
@@ -157,17 +156,6 @@ function normalizeGalleryItem(item: unknown, fallbackDate: string): GalleryItem 
   return { url, uploadedAt: fallbackDate };
 }
 
-// Some rows contain JSON strings and stray characters from old tag edits.
-function normalizeTags(value: unknown) {
-  if (typeof value === "string") {
-    try { value = JSON.parse(value); } catch { return undefined; }
-  }
-  if (!Array.isArray(value)) return undefined;
-  const tags = new Set(value);
-  const valid = CATEGORIES.map(c => c.value).filter(tag => tags.has(tag));
-  return valid.length ? valid : undefined;
-}
-
 export async function sbFetchProjects(): Promise<Project[]> {
   if (!sb) return [];
   const { data, error } = await sb
@@ -184,7 +172,6 @@ export async function sbFetchProjects(): Promise<Project[]> {
   // entries got double-encoded as JSON when objects were saved to text[].
   return ((data as Project[]) ?? []).map((p) => ({
     ...p,
-    tags: normalizeTags(p.tags),
     gallery: Array.isArray(p.gallery)
       ? (p.gallery
           .map((item: unknown) => normalizeGalleryItem(item, p.updated_at ?? ""))
