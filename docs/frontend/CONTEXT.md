@@ -7,6 +7,9 @@ and `npm run build` before shipping. Test both languages and small screens.
   next/font/local. Geologica is the main face. `globals.css` contains the
   public styles, shared tokens, sticky header offset and reduced-motion rules.
   The admin page imports its own `admin.css`.
+- The tab icon in `src/app/icon.svg` uses the orange HPL star. Keep the
+  multi-size `favicon.ico` and opaque 180px `apple-icon.png` in sync with
+  this artwork. Next.js adds all three to the page metadata.
 - Home mounts ProjectsProvider, Hud, Hero, Works, Laboratory and Contact.
   Hud is the sticky nav with hash anchors, mobile menu and language controls.
   Icon.tsx holds shared inline SVGs. Hero opens on an interactive dot wave,
