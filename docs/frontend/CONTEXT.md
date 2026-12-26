@@ -9,9 +9,10 @@ and `npm run build` before shipping. Test both languages and small screens.
   The admin page imports its own `admin.css`.
 - Home mounts ProjectsProvider, Hud, Hero, Works, Laboratory and Contact.
   Hud is the sticky nav with hash anchors, mobile menu and language controls.
-  Icon.tsx holds shared inline SVGs. Hero cycles through two interactive
-  studies and the existing particle video. The WebGL2 mesh and shaders live in
-  `src/lib/sculpture.ts`. The chrome and wire WebPs in `public/images` are
+  Icon.tsx holds shared inline SVGs. Hero opens on an interactive dot wave,
+  followed by the wireframe and original particle video. The WebGL2 point
+  field and wire mesh live in `src/lib/sculpture.ts`. The matrix and wire
+  WebPs in `public/images` are
   still frames for first paint and WebGL fallback. Motion stops offscreen,
   starts paused for reduced motion and can be toggled manually.
 - Works displays the pinned-first catalogue with sticky filters and grid/list
