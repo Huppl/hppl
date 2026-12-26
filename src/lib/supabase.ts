@@ -5,7 +5,7 @@
 // The anon/publishable key is safe for the browser (it ships in client JS by
 // design); row-level-security in Supabase gates all writes to the admin user.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Contact, GalleryItem, Laboratory, Project } from "@/lib/types";
+import type { CategoryValue, Contact, GalleryItem, Laboratory, Project } from "@/lib/types";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -119,6 +119,96 @@ export async function sbIsAuthenticated(): Promise<boolean> {
 
 // ---------- Projects ----------
 
+const VALID_CATEGORIES = new Set<CategoryValue>([
+  "3d",
+  "web",
+  "branding",
+  "art",
+  "ai",
+  "type",
+  "motion",
+]);
+
+const CATEGORY_TOKEN_RE = /\b(3d|web|branding|art|ai|type|motion)\b/gi;
+
+function isCategoryValue(value: string): value is CategoryValue {
+  return VALID_CATEGORIES.has(value as CategoryValue);
+}
+
+function extractCategoryTokens(text: string, out: Set<CategoryValue>): void {
+  const trimmed = text.trim();
+  if (!trimmed) return;
+  const lower = trimmed.toLowerCase();
+  if (isCategoryValue(lower)) {
+    out.add(lower);
+    return;
+  }
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (Array.isArray(parsed)) {
+      for (const item of parsed) {
+        if (typeof item === "string") extractCategoryTokens(item, out);
+      }
+      return;
+    }
+    if (typeof parsed === "string") {
+      extractCategoryTokens(parsed, out);
+      return;
+    }
+  } catch {
+    // Not valid JSON — fall back to token regex matching
+  }
+  const matches = lower.match(CATEGORY_TOKEN_RE);
+  if (matches) {
+    for (const match of matches) {
+      const token = match.toLowerCase();
+      if (isCategoryValue(token)) out.add(token);
+    }
+  }
+}
+
+export function normalizeTags(
+  raw: unknown,
+  fallbackCategory?: CategoryValue,
+): CategoryValue[] {
+  const result = new Set<CategoryValue>();
+
+  if (typeof raw === "string") {
+    extractCategoryTokens(raw, result);
+  } else if (Array.isArray(raw)) {
+    const fragmentBuffer: string[] = [];
+
+    const flushFragments = () => {
+      if (fragmentBuffer.length > 0) {
+        extractCategoryTokens(fragmentBuffer.join(""), result);
+        fragmentBuffer.length = 0;
+      }
+    };
+
+    for (const entry of raw) {
+      if (typeof entry !== "string") continue;
+      const lower = entry.trim().toLowerCase();
+      if (isCategoryValue(lower)) {
+        flushFragments();
+        result.add(lower);
+      } else if (entry.length <= 1) {
+        // Corrupted character-split fragments, e.g. ["[","\"","3","d","\"","]"]
+        fragmentBuffer.push(entry);
+      } else {
+        flushFragments();
+        extractCategoryTokens(entry, result);
+      }
+    }
+    flushFragments();
+  }
+
+  if (result.size === 0 && fallbackCategory && isCategoryValue(fallbackCategory)) {
+    result.add(fallbackCategory);
+  }
+
+  return Array.from(result);
+}
+
 /** Extract a usable URL from any gallery item format (string URL, GalleryItem
  *  object, or double-encoded JSON blobs created by the text[] column cycle). */
 function extractGalleryUrl(item: unknown): string {
@@ -168,10 +258,11 @@ export async function sbFetchProjects(): Promise<Project[]> {
     console.error("sbFetchProjects:", error.message);
     return [];
   }
-  // Normalize gallery: Supabase text[] column stores URL strings, but some
-  // entries got double-encoded as JSON when objects were saved to text[].
+  // Normalize gallery & tags: Supabase text[] columns can hold double-encoded JSON
+  // or character-split fragments from legacy writes.
   return ((data as Project[]) ?? []).map((p) => ({
     ...p,
+    tags: normalizeTags(p.tags, p.category),
     gallery: Array.isArray(p.gallery)
       ? (p.gallery
           .map((item: unknown) => normalizeGalleryItem(item, p.updated_at ?? ""))

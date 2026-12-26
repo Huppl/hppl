@@ -7,35 +7,46 @@
 
 ## What this project is
 
-`hhppll.online` — a personal portfolio site ("HPL // Visual Research", Matvey
-Lukin). **Next.js 16** (App Router, TypeScript, Tailwind 4). Content is
+`hhppll.online` — personal portfolio site ("HPL // Visual Research", Matvey
+Lukin). **Next.js 16** (App Router, React 19, TypeScript, Tailwind 4). Content is
 bilingual RU/EN. Project/laboratory/contact data comes from **Supabase** with a
-static fallback in `src/data/`. Deployed to a **K3s + Traefik + ArgoCD** VPS as a
-Docker image.
+static fallback in `src/data/`. Visual system is specified in
+[`DESIGN.md`](../DESIGN.md) ("Kinetic Poster × Live Darkroom Stage"). Deployed
+to a **K3s + Traefik + ArgoCD** VPS as a Docker image.
 
 ## Where things live
 
 | Area | Doc | Covers |
 |------|-----|--------|
-| Frontend app | [docs/frontend/CONTEXT.md](./frontend/CONTEXT.md) | App Router structure, components, i18n, styling, client/server split |
-| Data & admin | [docs/data/CONTEXT.md](./data/CONTEXT.md) | Supabase schema, the static fallback, the admin panel, how edits persist |
+| Design spec | [DESIGN.md](../DESIGN.md) | Direction card, obsidian + crimson tokens, typography, spacing, motion, signature effects |
+| Frontend app | [docs/frontend/CONTEXT.md](./frontend/CONTEXT.md) | App Router routes, `src/styles/*`, components, interaction kit, i18n, client/server split |
+| Data & admin | [docs/data/CONTEXT.md](./data/CONTEXT.md) | Supabase schema, static fallback, admin panel, how edits persist |
 | Deployment | [docs/deployment/CONTEXT.md](./deployment/CONTEXT.md) | Docker, Helm chart, ArgoCD, Traefik/TLS, CI, DNS, how to ship |
 
 ## Quick map of the tree
 
-```
+```text
+DESIGN.md                 normative visual & interaction specification
 src/
   app/
-    layout.tsx            fonts (next/font/local), providers, grain, metadata
-    page.tsx              home: Hud + Hero + Works + Laboratory + Contact + AdminPanel
-    fresh/page.tsx        fresh works: horizontal scroll feed of latest projects
-    project/[id]/page.tsx project detail route → <ProjectDetail>
-    globals.css           the whole design system (ported from the old style.css)
-    fonts/                NeutralFace / NonBureau / Geologica
-  components/             Hud, Hero, Works, Laboratory, Contact, AdminPanel, ProjectDetail, GrainOverlay
+    layout.tsx            next/font/local fonts, LanguageProvider, InteractionInit, GrainOverlay
+    globals.css           Tailwind 4 entry + imports src/styles/*
+    page.tsx              home: Hud + Kinetic Poster Hero + Works (Stage & Archive) + Laboratory + Contact
+    fresh/page.tsx        /fresh: full-color chronological contact sheet (3/2/1 cols)
+    project/[id]/page.tsx /project/[id]: <ProjectDetail> case study, gallery, Lightbox, Prev/Next
+    admin/page.tsx        /admin: auth check + <AdminPanel>
+    fonts/                NonBureau Extended / NonBureau / NeutralFace (plus unused Geologica.ttf)
+  styles/
+    tokens.css            palette, scales, --header-h (56px), radii, motion springs, rail-seam, grain
+    interaction.css       .ui-press, .ui-focus, .ui-link, .ui-dim, controls, hover/scroll fx
+    home.css              home page styles (Hero, Live Darkroom Stage, Archive, About, Contact)
+    editorial.css         /project/[id] & /fresh styles, Lightbox, skeletons
+    admin.css             /admin drawer & media uploader styles
+  components/             InteractionInit, Hud, Hero, Works, Laboratory, Contact,
+                          ProjectDetail, MediaPreview, AdminPanel, CardErrorBoundary, GrainOverlay
   lib/                    i18n, translations, supabase (optional client), projects-store, types
   data/                   projects.ts (static fallback), site.ts (categories, defaults)
-legacy/                   the ORIGINAL static HTML/CSS/JS — reference only, not built
+legacy/                   ORIGINAL static HTML/CSS/JS — reference only, not built
 k8s/                      Helm chart (helm/hppl) + ArgoCD Application (argocd)
 docs/                     you are here
 Dockerfile, .github/workflows/deploy.yml

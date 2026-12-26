@@ -1,47 +1,105 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import Link from "next/link";
 import { useLang } from "@/lib/i18n";
+import { useProjects } from "@/lib/projects-store";
 
-// Hero: looping video background, two parallax geometry circles, centre title.
+function CrosshairIcon({ className }: { className: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 18 18"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="9" cy="9" r="4.5" stroke="currentColor" strokeWidth="1" />
+      <path
+        d="M9 0V18M0 9H18"
+        stroke="currentColor"
+        strokeWidth="1"
+      />
+    </svg>
+  );
+}
+
 export function Hero() {
   const { t } = useLang();
-  const c1 = useRef<HTMLDivElement>(null);
-  const c2 = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const onMove = (e: MouseEvent) => {
-      const moveX = (e.clientX - window.innerWidth / 2) / 50;
-      const moveY = (e.clientY - window.innerHeight / 2) / 50;
-      if (c1.current)
-        c1.current.style.transform = `translate(${moveX}px, ${moveY}px)`;
-      if (c2.current)
-        c2.current.style.transform = `translate(${-moveX * 0.5}px, ${-moveY * 0.5}px)`;
-    };
-    document.addEventListener("mousemove", onMove);
-    return () => document.removeEventListener("mousemove", onMove);
-  }, []);
+  const { projects, loaded } = useProjects();
 
   return (
-    <section className="hero-view" id="top">
+    <section className="hero-section" id="top">
       <video
-        className="background-gif"
+        className="hero-video"
+        src="/videos/hero-bg.mp4"
+        poster="/images/hero-poster.jpg"
         autoPlay
         muted
         loop
         playsInline
-        poster="/images/hero-poster.jpg"
-      >
-        <source src="/videos/hero-bg.mp4" type="video/mp4" />
-      </video>
+        aria-hidden="true"
+      />
 
-      <div ref={c1} className="geometry-circle circle-1" />
-      <div ref={c2} className="geometry-circle circle-2" />
-      <div className="geometry-line line-v" />
+      <div className="hero-scrim" aria-hidden="true" />
 
-      <div className="content">
-        <h1>{t("portfolio")}</h1>
-        <div className="subtitle" />
+      <div className="hero-guide" aria-hidden="true">
+        <CrosshairIcon className="hero-crosshair hero-crosshair--upper" />
+        <CrosshairIcon className="hero-crosshair hero-crosshair--lower" />
+      </div>
+
+      <div className="hero-meta-bar">
+        <span className="tabular-nums">{t("hero_coords")}</span>
+        {loaded && projects.length > 0 ? (
+          <span className="hero-count tabular-nums">
+            {projects.length} {t("projects_count")}
+          </span>
+        ) : null}
+      </div>
+
+      <h1 className="hero-poster-title">
+        <span className="hero-line-mask">
+          <span className="hero-poster-line hero-poster-line--1">
+            {t("hero_line_1")}
+          </span>
+        </span>
+        <span className="hero-line-mask">
+          <span className="hero-poster-line hero-poster-line--2">
+            {t("hero_line_2")}
+          </span>
+        </span>
+      </h1>
+
+      <div className="hero-footer">
+        <p className="hero-name">{t("hero_subtitle")}</p>
+
+        <div className="hero-bottom-row">
+          <p className="hero-role">{t("hero_role")}</p>
+
+          <div className="hero-actions">
+            <a href="#works" className="btn-primary ui-press ui-focus">
+              <span>{t("hero_cta")}</span>
+              <svg
+                className="icon-svg ui-icon-nudge"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 8H13M9 4L13 8L9 12"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="square"
+                />
+              </svg>
+            </a>
+
+            <Link
+              href="/fresh"
+              className="btn-ghost ui-press ui-press--on-dark ui-focus"
+            >
+              <span>{t("fresh")}</span>
+            </Link>
+          </div>
+        </div>
       </div>
     </section>
   );
