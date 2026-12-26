@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLang } from "@/lib/i18n";
 
 const VIDEO_EXTENSIONS = /\.(mp4|webm|mov|avi)$/i;
 const GIF_EXTENSION = /\.gif$/i;
@@ -51,7 +52,31 @@ export function MediaPreview({
   loading = "lazy",
   onNaturalSize,
 }: MediaPreviewProps): ReactNode {
+  const { t } = useLang();
+  const [failed, setFailed] = useState<string | null>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = video.current;
+    if (!autoPlay || !el) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let visible = false;
+    const update = () => {
+      if (visible && !reduced.matches) el.play().catch(() => {});
+      else el.pause();
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      update();
+    });
+    reduced.addEventListener("change", update);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      reduced.removeEventListener("change", update);
+    };
+  }, [autoPlay, src]);
   if (!src) return null;
+  if (failed === src) return <span className="unavailable">{t("unavailable")}</span>;
 
   if (isVideoUrl(src)) {
     return (
@@ -61,7 +86,8 @@ export function MediaPreview({
         src={src}
         loop={loop}
         muted={muted}
-        autoPlay={autoPlay}
+        ref={video}
+        onError={() => setFailed(src)}
         playsInline={playsInline}
         preload={preload}
         controls={false}
@@ -79,6 +105,7 @@ export function MediaPreview({
       style={style}
       src={src}
       alt={alt}
+      onError={() => setFailed(src)}
       loading={loading}
       onLoad={(e) => {
         const img = e.currentTarget;
