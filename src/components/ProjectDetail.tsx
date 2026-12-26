@@ -1,223 +1,250 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLang } from "@/lib/i18n";
 import { loadProjects } from "@/lib/projects-store";
-import { CATEGORIES } from "@/data/site";
-import { Hud } from "@/components/Hud";
 import type { Project } from "@/lib/types";
-import { MediaPreview, isVideoUrl, type NaturalSize } from "@/components/MediaPreview";
+import { Hud } from "./Hud";
+import { Icon } from "./Icon";
+import { MediaPreview, isVideoUrl } from "./MediaPreview";
 
-type ViewMode = "grid" | "scroll";
+function Lightbox({
+  images,
+  initial,
+  title,
+  onClose,
+}: {
+  images: string[];
+  initial: number;
+  title: string;
+  onClose: () => void;
+}) {
+  const { t } = useLang();
+  const [index, setIndex] = useState(initial);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const touch = useRef<number | null>(null);
+  const [ready, setReady] = useState("");
+  const [failed, setFailed] = useState("");
+  const source = images[index];
+  const step = (delta: number) => setIndex((i) => (i + delta + images.length) % images.length);
 
-function categoryLabel(t: (k: string) => string, value?: string) {
-  const c = CATEGORIES.find((x) => x.value === value);
-  return c ? t(c.i18nKey) : value || "";
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+
+  return (
+    <dialog
+      className="lightbox"
+      ref={dialog}
+      aria-label={title}
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.target instanceof HTMLVideoElement) return;
+        if (e.key === "ArrowRight") step(1);
+        if (e.key === "ArrowLeft") step(-1);
+      }}
+      onTouchStart={(e) => {
+        touch.current = e.touches.length === 1 ? e.touches[0].clientX : null;
+      }}
+      onTouchEnd={(e) => {
+        if (touch.current === null || e.target instanceof HTMLVideoElement) return;
+        const distance = touch.current - e.changedTouches[0].clientX;
+        if (Math.abs(distance) > 55) step(Math.sign(distance));
+        touch.current = null;
+      }}
+    >
+      <button className="circle dismiss" onClick={onClose} aria-label={t("close")}>
+        <Icon name="close" />
+      </button>
+      {ready !== source && failed !== source && (
+        <span role="status" className="spinner" aria-label={t("project_title")} />
+      )}
+      {failed === source ? (
+        <p role="alert">{t("unavailable")}</p>
+      ) : isVideoUrl(source) ? (
+        <video
+          onLoadedData={() => setReady(source)}
+          key={source}
+          src={source}
+          controls
+          autoPlay
+          loop
+          muted
+          playsInline
+          onError={() => setFailed(source)}
+        />
+      ) : (
+        <img
+          onLoad={() => setReady(source)}
+          key={source}
+          src={source}
+          alt={`${title} ${index + 1}`}
+          onError={() => setFailed(source)}
+        />
+      )}
+      <div className="lightbox-tools">
+        {images.length > 1 && (
+          <button className="circle prev" onClick={() => step(-1)} aria-label={t("previous")}>
+            <Icon name="arrow" />
+          </button>
+        )}
+        <span className="counter" aria-live="polite">
+          {index + 1} / {images.length}
+        </span>
+        {images.length > 1 && (
+          <button className="circle" onClick={() => step(1)} aria-label={t("next")}>
+            <Icon name="arrow" />
+          </button>
+        )}
+      </div>
+    </dialog>
+  );
 }
-
-const MIN_GALLERY_CELL = 240;
 
 export function ProjectDetail({ id }: { id: number }) {
   const { t } = useLang();
-  const [project, setProject] = useState<Project | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<ViewMode>("grid");
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [naturalSizes, setNaturalSizes] = useState<Record<number, NaturalSize>>({});
-
-  const galleryImages: string[] = [
-    ...(project?.image ? [project.image] : []),
-    ...(project?.gallery ?? []).map((g) => (typeof g === "string" ? g : g.url)),
-  ];
-
-  const closeLightbox = useCallback(() => setLightboxIndex(null), []);
-  const nextImage = useCallback(
-    () => setLightboxIndex((i) => (i === null ? null : (i + 1) % galleryImages.length)),
-    [galleryImages.length],
-  );
-  const prevImage = useCallback(
-    () => setLightboxIndex((i) => (i === null ? null : (i - 1 + galleryImages.length) % galleryImages.length)),
-    [galleryImages.length],
-  );
-
+  const [catalog, setCatalog] = useState<Project[] | null>(null);
+  const [stacked, setStacked] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
   useEffect(() => {
-    if (lightboxIndex === null) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeLightbox();
-      if (e.key === "ArrowRight") nextImage();
-      if (e.key === "ArrowLeft") prevImage();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [lightboxIndex, closeLightbox, nextImage, prevImage]);
-
-  useEffect(() => {
-    loadProjects()
-      .then((list) => setProject(list.find((p) => p.id === id) ?? null))
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  const handleNaturalSize = useCallback((idx: number, size: NaturalSize) => {
-    setNaturalSizes((prev) => {
-      if (prev[idx]?.width === size.width && prev[idx]?.height === size.height) return prev;
-      return { ...prev, [idx]: size };
+    let current = true;
+    loadProjects().then((list) => {
+      if (current) setCatalog(list);
     });
+    return () => {
+      current = false;
+    };
   }, []);
-
-  if (!loading && !project) {
-    return (
-      <>
-        <Hud />
-        <div className="project-missing">
-          <h2>{t("project_not_found")}</h2>
-          <p>
-            {t("project_not_found_desc")}{" "}
-            <a href="/">{t("project_missing_link")}</a>
-          </p>
-        </div>
-      </>
-    );
-  }
+  const index = catalog?.findIndex((p) => p.id === id) ?? -1;
+  const project = catalog?.[index];
+  const next = catalog && catalog.length > 1 ? catalog[(index + 1) % catalog.length] : null;
+  const gallery = [
+    ...new Set([
+      ...(project?.image ? [project.image] : []),
+      ...(project?.gallery ?? []).map((g) => g.url),
+    ]),
+  ];
+  const title = project?.title || t("untitled");
+  const tile = (url: string, i: number) => (
+    <button
+      className={`tile${i === 0 ? " lead" : ""}`}
+      key={url}
+      aria-label={`${t("open")} · ${title} ${i + 1}`}
+      onClick={() => setSelected(i)}
+    >
+      <MediaPreview src={url} alt={`${title} ${i + 1}`} loading={i === 0 ? "eager" : "lazy"} />
+      <span className="expand">
+        <Icon name="expand" />
+      </span>
+    </button>
+  );
 
   return (
     <>
       <Hud />
-      <section className="hero-view project-page" id="top">
-        <div className="project-page-header">
-          <div className="project-back">
-            <Link href="/">{t("back_to_portfolio")}</Link>
+      <main className="wrap detail">
+        <Link className="back prev" href="/#works">
+          <Icon name="arrow" /> {t("works")}
+        </Link>
+        {!catalog ? (
+          <p role="status" className="empty">
+            {t("project_title")}
+          </p>
+        ) : !project ? (
+          <div className="project-missing">
+            <h1>{t("project_not_found")}</h1>
+            <p>{t("project_not_found_desc")}</p>
           </div>
-          <div className="project-summary">
-            <span className="section-index">
-              {categoryLabel(t, project?.category) || "PROJECT"}
-            </span>
-            <h1>{project?.title || t("project_title")}</h1>
-            <p className="project-meta">{project?.meta || ""}</p>
-            <div className="project-description text-paragraphs">
-              {project?.description
-                ? project.description.split(/\n{2,}/).filter(Boolean).map((para, i) => (
-                    <p key={i}>{para}</p>
-                  ))
-                : null}
-            </div>
-          </div>
-        </div>
-        <div className="project-hero-image">
-          {project?.image ? (
-            <MediaPreview
-              src={project.image}
-              alt={`${project.title} preview`}
-              videoClassName="media-preview-video media-preview-hero"
-            />
-          ) : null}
-        </div>
-      </section>
-
-      {galleryImages.length > 0 ? (
-        <section className="project-gallery-section">
-          <div className="gallery-mode-toggle">
-            <button
-              className={`gallery-mode-btn${viewMode === "grid" ? " active" : ""}`}
-              onClick={() => setViewMode("grid")}
-            >
-              {t("gallery_grid")}
-            </button>
-            <button
-              className={`gallery-mode-btn${viewMode === "scroll" ? " active" : ""}`}
-              onClick={() => setViewMode("scroll")}
-            >
-              {t("gallery_scroll")}
-            </button>
-          </div>
-
-          {viewMode === "grid" ? (
-            <div className="gallery-grid-color">
-              {galleryImages.map((img, i) => {
-                const ns = naturalSizes[i];
-                const isSmall = ns && (ns.width < MIN_GALLERY_CELL || ns.height < MIN_GALLERY_CELL);
-                return (
-                  <div
-                    key={i}
-                    className={`gallery-thumb-color${isSmall ? " gallery-thumb-natural" : ""}`}
-                    style={isSmall && ns ? { maxWidth: Math.max(ns.width, 120) } : undefined}
-                    onClick={() => setLightboxIndex(i)}
-                  >
-                    <MediaPreview
-                      src={img}
-                      alt={`${project?.title ?? "Project"} ${i + 1}`}
-                      videoClassName="media-preview-video media-preview-thumb"
-                      onNaturalSize={(size) => handleNaturalSize(i, size)}
-                    />
+        ) : (
+          <>
+            <div className="project-intro">
+              <div>
+                <p className="eyebrow">
+                  <span className="dot" />
+                  {(project.tags?.length ? project.tags : [project.category])
+                    .map((tag) => t(`filter_${tag}`))
+                    .join(" / ")}
+                </p>
+                <h1 className="project-title">{title}</h1>
+                <p className="meta">
+                  {project.meta
+                    ?.replace(/^\s*\/\//, "")
+                    .split("//")
+                    .map((s) => s.trim())
+                    .join(" · ")}
+                </p>
+                {project.description && (
+                  <div className="text-paragraphs">
+                    {project.description
+                      .split(/\n{2,}/)
+                      .filter(Boolean)
+                      .map((p, i) => (
+                        <p key={i}>{p}</p>
+                      ))}
                   </div>
-                );
-              })}
+                )}
+                {project.external_url && /^https?:\/\//.test(project.external_url) && (
+                  <a href={project.external_url} className="pill primary">
+                    {t("visit")} <Icon name="diagonal" />
+                  </a>
+                )}
+              </div>
+              {gallery.length > 0 && tile(gallery[0], 0)}
             </div>
-          ) : (
-            <div className="gallery-scroll">
-              {galleryImages.map((img, i) => (
-                <div key={i} className="gallery-scroll-item">
-                  <MediaPreview
-                    src={img}
-                    alt={`${project?.title ?? "Project"} ${i + 1}`}
-                    videoClassName="media-preview-video media-preview-scroll"
-                    style={{ objectFit: "contain" }}
-                  />
+            {gallery.length > 1 && (
+              <section className="section gallery">
+                <div className="section-heading">
+                  <h2>
+                    {t("gallery_title")}
+                    <sup>{gallery.length - 1}</sup>
+                  </h2>
+                  <div className="modes">
+                    <button
+                      aria-label={t("gallery_grid")}
+                      aria-pressed={!stacked}
+                      onClick={() => setStacked(false)}
+                    >
+                      <Icon name="grid" />
+                    </button>
+                    <button
+                      aria-label={t("gallery_scroll")}
+                      aria-pressed={stacked}
+                      onClick={() => setStacked(true)}
+                    >
+                      <Icon name="list" />
+                    </button>
+                  </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {lightboxIndex !== null && galleryImages[lightboxIndex] ? (
-        <div className="lightbox" onClick={closeLightbox}>
-          <button
-            className="lightbox-arrow lightbox-prev"
-            onClick={(e) => { e.stopPropagation(); prevImage(); }}
-          >
-            ‹
-          </button>
-          {isVideoUrl(galleryImages[lightboxIndex]) ? (
-            <video
-              className="lightbox-video"
-              src={galleryImages[lightboxIndex]}
-              onClick={(e) => e.stopPropagation()}
-              controls
-              autoPlay
-              loop
-              muted
-              playsInline
-            />
-          ) : (
-            <img
-              src={galleryImages[lightboxIndex]}
-              alt={`${project?.title ?? "Project"} ${lightboxIndex + 1}`}
-              onClick={(e) => e.stopPropagation()}
-            />
-          )}
-          <button
-            className="lightbox-arrow lightbox-next"
-            onClick={(e) => { e.stopPropagation(); nextImage(); }}
-          >
-            ›
-          </button>
-          <span className="lightbox-counter">
-            {lightboxIndex + 1} / {galleryImages.length}
-          </span>
-          <button
-            className="lightbox-close"
-            onClick={closeLightbox}
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
-
-      <section className="simple-section project-details-panel">
-        <span className="section-index">{t("project_details")}</span>
-        <p>{t("project_notice")}</p>
-      </section>
+                <div className={stacked ? "stack" : "tiles"}>
+                  {gallery.slice(1).map((img, i) => tile(img, i + 1))}
+                </div>
+              </section>
+            )}
+            {selected !== null && (
+              <Lightbox
+                images={gallery}
+                initial={selected}
+                title={title}
+                onClose={() => setSelected(null)}
+              />
+            )}
+            {next && (
+              <Link className="next-project section" href={`/project/${next.id}`}>
+                <span className="kicker">
+                  {t("next_project")} <Icon name="arrow" />
+                </span>
+                <strong>{next.title || t("untitled")}</strong>
+              </Link>
+            )}
+          </>
+        )}
+      </main>
     </>
   );
 }

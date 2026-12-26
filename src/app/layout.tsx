@@ -2,22 +2,24 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/i18n";
-import { GrainOverlay } from "@/components/GrainOverlay";
 
 const neutral = localFont({
   src: "./fonts/NeutralFace.woff",
   variable: "--font-neutral",
-  display: "optional",
+  preload: false,
+  display: "swap",
 });
 const nonBureau = localFont({
   src: "./fonts/NonBureau-Regular.otf",
   variable: "--font-nonbureau",
-  display: "optional",
+  preload: false,
+  display: "swap",
 });
 const geologica = localFont({
   src: "./fonts/Geologica.ttf",
+  weight: "100 900",
   variable: "--font-geologica",
-  display: "optional",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -31,19 +33,11 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="ru"
-      className={`${neutral.variable} ${nonBureau.variable} ${geologica.variable}`}
-    >
+    <html lang="ru" className={`${neutral.variable} ${nonBureau.variable} ${geologica.variable}`}>
       <body>
-        <LanguageProvider>
-          <GrainOverlay />
-          {children}
-        </LanguageProvider>
+        <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>
   );

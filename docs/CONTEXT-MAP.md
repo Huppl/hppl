@@ -26,14 +26,15 @@ Docker image.
 ```
 src/
   app/
-    layout.tsx            fonts (next/font/local), providers, grain, metadata
-    page.tsx              home: Hud + Hero + Works + Laboratory + Contact + AdminPanel
-    fresh/page.tsx        fresh works: horizontal scroll feed of latest projects
+    layout.tsx            fonts (next/font/local), providers, metadata
+    page.tsx              home: Hud + Hero + Works + Laboratory + Contact
+    fresh/page.tsx        paged gallery feed ordered by upload date
+    admin/page.tsx        sign-in and AdminPanel
     project/[id]/page.tsx project detail route → <ProjectDetail>
-    globals.css           the whole design system (ported from the old style.css)
+    globals.css           public design system and shared tokens
     fonts/                NeutralFace / NonBureau / Geologica
-  components/             Hud, Hero, Works, Laboratory, Contact, AdminPanel, ProjectDetail, GrainOverlay
-  lib/                    i18n, translations, supabase (optional client), projects-store, types
+  components/             Hud, Hero, Works, Laboratory, Contact, AdminPanel, ProjectDetail, MediaPreview, Icon
+  lib/                    i18n, translations, supabase (optional client), projects-store, types, sculpture
   data/                   projects.ts (static fallback), site.ts (categories, defaults)
 legacy/                   the ORIGINAL static HTML/CSS/JS — reference only, not built
 k8s/                      Helm chart (helm/hppl) + ArgoCD Application (argocd)

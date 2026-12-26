@@ -1,4 +1,5 @@
 "use client";
+import "./admin.css";
 
 import { useEffect, useState } from "react";
 import { ProjectsProvider } from "@/lib/projects-store";

@@ -5,5 +5,5 @@ import { ProjectDetail } from "@/components/ProjectDetail";
 
 export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
-  return <ProjectDetail id={Number(id)} />;
+  return <ProjectDetail key={id} id={Number(id)} />;
 }

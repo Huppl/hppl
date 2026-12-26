@@ -126,8 +126,6 @@ function SortableProjectRow({
   onRemoveGalleryImage,
   onOpenFilePicker,
   onGalleryDragEnd,
-  activeGalleryId,
-  setActiveGalleryId,
   gallerySensors,
 }: {
   p: Project;
@@ -139,8 +137,6 @@ function SortableProjectRow({
   onRemoveGalleryImage: (id: number, index: number) => void;
   onOpenFilePicker: (id: number) => void;
   onGalleryDragEnd: (event: DragEndEvent, projectId: number) => void;
-  activeGalleryId: string | null;
-  setActiveGalleryId: (id: string | null) => void;
   gallerySensors: ReturnType<typeof useSensors>;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -237,7 +233,6 @@ function SortableProjectRow({
           <DndContext
             sensors={gallerySensors}
             collisionDetection={closestCenter}
-            onDragStart={() => setActiveGalleryId(String(p.id))}
             onDragEnd={(event) => onGalleryDragEnd(event, p.id)}
           >
             <SortableContext
@@ -289,7 +284,6 @@ export function AdminPanel({ autoOpen = false }: { autoOpen?: boolean }) {
   const [pendingProjectId, setPendingProjectId] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [activeGalleryId, setActiveGalleryId] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -520,7 +514,6 @@ export function AdminPanel({ autoOpen = false }: { autoOpen?: boolean }) {
     const reordered = arrayMove(project.gallery, oldIndex, newIndex)
       .map((g) => (typeof g === "string" ? g : g.url));
     patchProject(projectId, { gallery: reordered as unknown as GalleryItem[] });
-    setActiveGalleryId(null);
   }
 
   async function addProject() {
@@ -666,8 +659,6 @@ export function AdminPanel({ autoOpen = false }: { autoOpen?: boolean }) {
                       onRemoveGalleryImage={removeGalleryImage}
                       onOpenFilePicker={openFilePicker}
                       onGalleryDragEnd={handleGalleryDragEnd}
-                      activeGalleryId={activeGalleryId}
-                      setActiveGalleryId={setActiveGalleryId}
                       gallerySensors={gallerySensors}
                     />
                   ))}
