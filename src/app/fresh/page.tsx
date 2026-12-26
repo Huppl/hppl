@@ -1,14 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import { Icon } from "@/components/Icon";
+import { useRouter } from "next/navigation";
 import { useLang } from "@/lib/i18n";
 import { useProjects, ProjectsProvider } from "@/lib/projects-store";
 import { MediaPreview } from "@/components/MediaPreview";
 import { Hud } from "@/components/Hud";
 import { CardErrorBoundary } from "@/components/CardErrorBoundary";
-import type { Project } from "@/lib/types";
+import type { Project, GalleryItem } from "@/lib/types";
 
 interface FeedItem {
   url: string;
@@ -32,56 +30,87 @@ function flattenGallery(projects: Project[]): FeedItem[] {
     }
   }
   return items.sort(
-    (a, b) => new Date(b.uploadedAt || "0").getTime() - new Date(a.uploadedAt || "0").getTime(),
+    (a, b) =>
+      new Date(b.uploadedAt || "0").getTime() -
+      new Date(a.uploadedAt || "0").getTime(),
   );
 }
 
-const PAGE_SIZE = 24;
+function formatDate(iso: string, t: (k: string) => string): string {
+  if (!iso) return "";
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString("ru-RU", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function FreshCard({
+  item,
+  t,
+  onClick,
+}: {
+  item: FeedItem;
+  t: (k: string) => string;
+  onClick: () => void;
+}) {
+  return (
+    <div className="fresh-card" onClick={onClick}>
+      <div className="fresh-card-image">
+        <MediaPreview
+          src={item.url}
+          alt={`${item.projectTitle} preview`}
+          loading="eager"
+        />
+      </div>
+      <div className="fresh-card-text">
+        <h2 className="fresh-card-title">{item.projectTitle}</h2>
+        {item.uploadedAt && (
+          <p className="fresh-card-meta">{formatDate(item.uploadedAt, t)}</p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function FreshContent() {
-  const { t, lang } = useLang();
+  const { t } = useLang();
+  const router = useRouter();
   const { projects, loaded } = useProjects();
-  const [limit, setLimit] = useState(PAGE_SIZE);
+
   const feed = flattenGallery(projects);
-  const date = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", year: "numeric" });
 
   return (
     <>
       <Hud />
-      <main className="wrap fresh-page">
-        <h1>
-          {t("fresh")}
-          <sup>{loaded && feed.length}</sup>
-        </h1>
-        <div className="fresh-feed" aria-busy={!loaded}>
-          {!loaded && [1, 2, 3].map((i) => <div className="loading-tile" key={i} />)}
-          {feed.slice(0, limit).map(({ url, projectId, projectTitle, uploadedAt }, i) => (
-            <CardErrorBoundary key={i} fallback={<p>{t("unavailable")}</p>}>
-              <Link href={`/project/${projectId}`} className="work-card" prefetch={false}>
-                <div className="cover">
-                  <MediaPreview src={url} alt="" />
-                  <span className="open-project">
-                    <Icon name="diagonal" size={26} />
-                  </span>
-                </div>
-                <div className="caption">
-                  <h2>{projectTitle || t("untitled")}</h2>
-                  {Number.isFinite(Date.parse(uploadedAt)) && (
-                    <p>{date.format(new Date(uploadedAt))}</p>
-                  )}
-                </div>
-                <Icon name="diagonal" />
-              </Link>
+      <section className="fresh-page">
+        <div className="fresh-header">
+          <span className="section-index">{t("fresh_index")}</span>
+          <h1>{t("fresh")}</h1>
+        </div>
+        <div className="fresh-feed">
+          {feed.map((item, i) => (
+            <CardErrorBoundary
+              key={`${item.projectId}-${i}`}
+              fallback={<div className="fresh-card fresh-card--error" />}
+            >
+              <FreshCard
+                item={item}
+                t={t}
+                onClick={() => router.push(`/project/${item.projectId}`)}
+              />
             </CardErrorBoundary>
           ))}
+          {loaded && feed.length === 0 && (
+            <p className="fresh-empty">{t("fresh_empty")}</p>
+          )}
         </div>
-        {loaded && !feed.length && <p className="empty">{t("fresh_empty")}</p>}
-        {limit < feed.length && (
-          <button className="pill more" onClick={() => setLimit(limit + PAGE_SIZE)}>
-            {t("more")} <Icon name="down" />
-          </button>
-        )}
-      </main>
+      </section>
     </>
   );
 }
