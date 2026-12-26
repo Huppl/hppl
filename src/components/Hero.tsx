@@ -62,7 +62,10 @@ function Sculpture({
       setMotion.current(enabled);
     });
     const size = new ResizeObserver(() => {
-      el.width = el.height = Math.min(1440, Math.round(el.clientWidth * devicePixelRatio));
+      el.width = el.height = Math.min(
+        1440,
+        Math.max(600, Math.round(el.clientWidth * devicePixelRatio)),
+      );
       model.draw(time, x, y);
       el.classList.add("ready");
     });
@@ -92,7 +95,7 @@ function Sculpture({
 
   return (
     <div className="sculpture">
-      <img alt="" fetchPriority="high" src={wire ? "/images/wire.webp" : "/images/chrome.webp"} />
+      <img alt="" fetchPriority="high" src={wire ? "/images/wire.webp" : "/images/matrix.webp"} />
       <canvas ref={canvas} aria-hidden="true" />
     </div>
   );
@@ -124,7 +127,7 @@ function Film({ playing, onUnavailable }: { playing: boolean; onUnavailable: () 
   );
 }
 
-const studies = ["chrome", "wire", "particles"];
+const studies = ["matrix", "wire", "particles"];
 
 export function Hero() {
   const { t } = useLang();
