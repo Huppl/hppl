@@ -9,7 +9,7 @@ export default function Home() {
   return (
     <ProjectsProvider>
       <Hud />
-      <main>
+      <main id="main-content">
         <Hero />
         <Works />
         <Laboratory />

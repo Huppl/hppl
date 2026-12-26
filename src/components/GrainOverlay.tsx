@@ -1,7 +1,12 @@
 // Fixed fractal-noise grain over the whole page. Static — server component.
 export function GrainOverlay() {
   return (
-    <svg className="grain-overlay" xmlns="http://www.w3.org/2000/svg">
+    <svg
+      className="grain-overlay"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      focusable="false"
+    >
       <filter id="noise">
         <feTurbulence
           type="fractalNoise"

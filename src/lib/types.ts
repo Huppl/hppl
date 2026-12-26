@@ -29,6 +29,7 @@ export interface Project {
   sort_order?: number | null;
   order_index?: number | null;
   is_pinned?: boolean;
+  created_at?: string | null;
   updated_at?: string | null;
 }
 

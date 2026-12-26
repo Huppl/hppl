@@ -1,0 +1,272 @@
+/* ==========================================================================
+   HPL // Visual Research — Design Tokens & Base Primitives
+   Darkroom Monograph & Visual Index (see DESIGN.md)
+   ========================================================================== */
+
+:root {
+  /* ── Palette: obsidian darkroom + signal crimson ── */
+  --bg: #030303;
+  --mat-bg: #080808;
+  --surface: #0a0a0a;
+  --surface-raised: #121212;
+  --surface-hover: #181818;
+
+  --text: #f0f0f0;
+  --dim-strong: #a8a8a8;
+  --dim: #888888;
+
+  --line: rgba(255, 255, 255, 0.15);
+  --line-subtle: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.30);
+
+  --accent: #ff0040;
+  --accent-ink: #030303;
+  --accent-tint: rgba(255, 0, 64, 0.12);
+  --accent-line: rgba(255, 0, 64, 0.40);
+
+  /* ── Typography aliases (backward-compatible) ── */
+  --font-nonbureau: var(--font-body);
+  --font-neutral: var(--font-mark);
+
+  /* ── Closed Type Scale (raised legibility floor for NonBureau Cyrillic) ── */
+  --text-xs: 0.875rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: clamp(1.5rem, 2.2vw, 2rem);
+  --text-2xl: clamp(2rem, 3.6vw, 3.25rem);
+  --text-hero: clamp(2.75rem, 6.8vw, 6rem);
+
+  --leading-tight: 1.06;
+  --leading-display: 1.16;
+  --leading-snug: 1.42;
+  --leading-body: 1.72;
+
+  --tracking-tight: -0.01em;
+  --tracking-normal: 0.015em;
+  --tracking-wide: 0.06em;
+  --tracking-index: 0.14em;
+
+  /* ── Spacing Scale (4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 / 96 / 128) ── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  --space-32: 128px;
+
+  /* ── Layout & Grid ── */
+  --container-max: 1440px;
+  --gutter: clamp(20px, 4vw, 56px);
+  --header-h: 56px;
+  --grid-cols: 12;
+  --grid-gap: 24px;
+
+  /* ── Radii ── */
+  --radius-frame: 0px;
+  --radius-control: 2px;
+  --radius-dot: 9999px;
+
+  /* ── Z-Index Layers ── */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-header: 40;
+  --z-grain: 60;
+  --z-drawer: 80;
+  --z-admin: 210;
+  --z-lightbox: 300;
+
+  /* ── Motion Tokens ── */
+  --dur-press: 80ms;
+  --dur-focus: 160ms;
+  --dur-hover: 200ms;
+  --dur-state: 260ms;
+  --dur-release: 520ms;
+
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-color: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --spring-pop: linear(
+    0, 0.044, 0.155, 0.307, 0.475, 0.642, 0.794, 0.922, 1.023, 1.094, 1.139,
+    1.16, 1.162, 1.15, 1.129, 1.103, 1.075, 1.049, 1.025, 1.006, 0.991, 0.981,
+    0.976, 0.973, 0.974, 0.977, 0.981, 0.985, 0.989, 0.994, 0.997, 1, 1.002,
+    1.003, 1.004, 1.004, 1.004, 1.004, 1.003, 1.002, 1
+  );
+  --spring-snap: linear(
+    0, 0.03, 0.105, 0.207, 0.32, 0.435, 0.545, 0.644, 0.732, 0.806, 0.867,
+    0.915, 0.953, 0.981, 1.001, 1.015, 1.023, 1.027, 1.028, 1.028, 1.026,
+    1.023, 1.02, 1.016, 1.013, 1.01, 1.008, 1.006, 1.004, 1.003, 1
+  );
+}
+
+/* ── Base Document Resets ── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+  scrollbar-color: rgba(255, 255, 255, 0.18) var(--bg);
+  scrollbar-width: thin;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body), sans-serif;
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  letter-spacing: 0.03em;
+  word-spacing: 0.16em;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  caret-color: var(--accent);
+  accent-color: var(--accent);
+}
+
+h1,
+h2,
+h3 {
+  word-spacing: 0.10em;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* ── Subtle Dark Scrollbar (WebKit / Blink) ── */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid var(--bg);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.30);
+}
+
+/* ── Layout Primitives ── */
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* fx:blueprint-rails — full-width 1px hairline with container-aligned edge ticks */
+.rail-seam {
+  position: relative;
+  width: 100%;
+  height: 1px;
+  background: var(--line);
+  border: 0;
+  margin: 0;
+}
+
+.rail-seam::before,
+.rail-seam::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  width: 1px;
+  height: 9px;
+  background: var(--line-strong);
+  pointer-events: none;
+}
+
+.rail-seam::before {
+  left: max(var(--gutter), calc((100% - var(--container-max)) / 2 + var(--gutter)));
+}
+
+.rail-seam::after {
+  right: max(var(--gutter), calc((100% - var(--container-max)) / 2 + var(--gutter)));
+}
+
+/* ── Accessibility & Utility Primitives ── */
+.skip-link {
+  position: fixed;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: calc(var(--z-lightbox) + 10);
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-body), sans-serif;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-control);
+  transform: translateY(-200%);
+  transition: transform var(--dur-focus) var(--ease-out);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* fx:grain — fixed subtle darkroom film grain */
+.grain-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.10;
+  pointer-events: none;
+  z-index: var(--z-grain);
+  mix-blend-mode: screen;
+}
+
+/* Multi-paragraph prose container */
+.text-paragraphs p {
+  margin: 0 0 1em;
+}
+
+.text-paragraphs p:last-child {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .skip-link {
+    transition-duration: 0.01ms;
+  }
+}

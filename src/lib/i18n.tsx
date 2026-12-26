@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { TRANSLATIONS, type Lang } from "@/lib/translations";
+import { fixWidows } from "@/lib/typograf";
 
 const STORAGE_KEY = "hpl_language";
 
@@ -34,8 +35,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(STORAGE_KEY, l);
   };
 
-  const t = (key: string) =>
-    TRANSLATIONS[lang]?.[key] ?? TRANSLATIONS.ru[key] ?? key;
+  const t = (key: string) => {
+    const raw = TRANSLATIONS[lang]?.[key] ?? TRANSLATIONS.ru[key] ?? key;
+    return fixWidows(raw);
+  };
 
   return (
     <LangContext.Provider value={{ lang, setLang, t }}>
