@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useLang } from "@/lib/i18n";
 import { fixWidows } from "@/lib/typograf";
 import { loadProjects } from "@/lib/projects-store";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 import { sanitizeExternalUrl, sanitizeMediaUrl } from "@/lib/security";
 import { CATEGORIES } from "@/data/site";
 import { Hud } from "@/components/Hud";
@@ -456,6 +457,14 @@ export function ProjectDetail({ id }: { id: number }) {
                           target={isExternalHttp ? "_blank" : undefined}
                           rel={isExternalHttp ? "noopener noreferrer" : undefined}
                           className="project-external ui-press ui-press--on-dark ui-focus"
+                          onClick={() =>
+                            trackAnalyticsEvent({
+                              eventType: "project_external_click",
+                              projectId: project.id,
+                              targetLabel: project.title,
+                              targetUrl: safeExternalUrl,
+                            })
+                          }
                         >
                           <span>{t("project_open_external")}</span>
                           <IconExternal />
@@ -524,6 +533,14 @@ export function ProjectDetail({ id }: { id: number }) {
                           target={isExternalHttp ? "_blank" : undefined}
                           rel={isExternalHttp ? "noopener noreferrer" : undefined}
                           className="project-external ui-press ui-press--on-dark ui-focus"
+                          onClick={() =>
+                            trackAnalyticsEvent({
+                              eventType: "project_external_click",
+                              projectId: project.id,
+                              targetLabel: project.title,
+                              targetUrl: safeExternalUrl,
+                            })
+                          }
                         >
                           <span>{t("project_open_external")}</span>
                           <IconExternal />

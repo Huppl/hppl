@@ -20,6 +20,7 @@ The site is fully browsable with no Supabase configured.
 - `projects`: `id`, `title`, `meta`, `category`, `tags`, `image`, `gallery` (`text[]` of plain URL strings), `description`, `external_url?`, `order_index?`, `sort_order?`, `is_pinned`, `created_at`, `updated_at`.
 - `laboratory`: single row `id = 1`, `content`, `updated_at`. Stores `SiteContentConfig` (`__hpl_v: 2` JSON) containing editable localized `about` (heading, bio, facts), `disciplinesHeading` + `disciplines` (visibility & linked archive filter), `collaboration` (heading, description, optional availability status), and `display` (`defaultArchiveView`, `archiveGridDensity`, `stageAutoplay`, `projectSpanOverrides`). **Backward-compatible:** legacy plain-text prose in `content` parses directly into `about.bio.ru`.
 - `contacts`: `id`, `label`, `url`, `sort_order?`, `created_at`, `updated_at`.
+- `analytics_events`: `id`, `created_at`, `event_type` (`pageview` / `project_view` / `contact_click` / `project_external_click` / `email_copy`), `path`, `visitor_hash` (daily salted SHA-256, zero raw IP stored), `referrer_host`, `utm_source`, `country`, `device_type`, `target_label`, `target_url`, `project_id`. RLS allows validated `INSERT` (blocking `/admin` & `/api`), and restricts `SELECT` / `DELETE` strictly to the admin account.
 
 Row-level security gates **writes** to the verified admin account (`supabase/security-rls.sql`). The anon/publishable key is public by design. **`NEXT_PUBLIC_ADMIN_EMAIL` has been removed** so the admin email is never bundled into client JS.
 

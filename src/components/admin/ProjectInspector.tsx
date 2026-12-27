@@ -5,7 +5,8 @@ import Link from "next/link";
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
@@ -150,11 +151,19 @@ function SortableGalleryFrame({
     transition,
   };
 
+  const stopDrag = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+  };
+
   return (
     <div
       ref={setNodeRef}
       style={style}
+      data-draggable="true"
       className={`studio-gal-item${isDragging ? " is-dragging" : ""}`}
+      title={t("admin_drag_card_hint")}
+      {...attributes}
+      {...listeners}
     >
       <button
         type="button"
@@ -175,17 +184,15 @@ function SortableGalleryFrame({
         <span className="studio-gal-idx tabular-nums">
           {String(index + 1).padStart(2, "0")}
         </span>
-        <div className="studio-gal-actions">
-          <button
-            type="button"
-            className="studio-icon-btn studio-icon-btn--sm ui-press ui-press--on-dark ui-focus"
-            title={t("admin_drag")}
-            aria-label={t("admin_drag")}
-            {...attributes}
-            {...listeners}
-          >
+        <div
+          className="studio-gal-actions"
+          onPointerDown={stopDrag}
+          onMouseDown={stopDrag}
+          onTouchStart={stopDrag}
+        >
+          <span className="studio-drag-badge" aria-hidden="true">
             <GripIcon />
-          </button>
+          </span>
           <button
             type="button"
             className="studio-icon-btn studio-icon-btn--sm ui-press ui-press--on-dark ui-focus"
@@ -268,7 +275,8 @@ export function ProjectInspector({
   const saveDoneTimerRef = useRef<number | null>(null);
 
   const gallerySensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 

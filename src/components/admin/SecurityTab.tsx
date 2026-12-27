@@ -46,6 +46,12 @@ CREATE POLICY "admin_write_projects" ON public.projects
   USING (auth.jwt() ->> 'email' = 'REPLACE_WITH_ADMIN_EMAIL')
   WITH CHECK (auth.jwt() ->> 'email' = 'REPLACE_WITH_ADMIN_EMAIL');`;
 
+const K8S_SECRET_SNIPPET = `kubectl create secret generic hppl-admin-secrets -n hppl \\
+  --from-literal=ADMIN_ALLOWED_EMAIL=REPLACE_WITH_ADMIN_EMAIL \\
+  --from-literal=ADMIN_COOKIE_SECRET="$(openssl rand -hex 32)" \\
+  --dry-run=client -o yaml | kubectl apply -f -
+kubectl rollout restart deploy/hppl -n hppl`;
+
 interface HeaderRow {
   name: string;
   value: string | null;
@@ -391,17 +397,28 @@ export function SecurityTab({
             <div className="studio-skeleton-line" />
           </div>
         ) : report?.checks && report.checks.length > 0 ? (
-          <ul className="studio-check-list">
-            {report.checks.map((chk) => (
-              <li key={chk.id} className="studio-check-row">
-                <StatusBadge status={chk.status} t={t} />
-                <div className="studio-check-copy">
-                  <span className="studio-check-label">{chk.label}</span>
-                  <span className="studio-check-detail">{chk.detail}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="studio-check-list">
+              {report.checks.map((chk) => (
+                <li key={chk.id} className="studio-check-row">
+                  <StatusBadge status={chk.status} t={t} />
+                  <div className="studio-check-copy">
+                    <span className="studio-check-label">{chk.label}</span>
+                    <span className="studio-check-detail">{chk.detail}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {!report.server.adminEmailAllowlistConfigured ? (
+              <div className="studio-k8s-hint">
+                <p className="studio-check-label">{t("admin_sec_k8s_title")}</p>
+                <p className="studio-muted">{t("admin_sec_k8s_hint")}</p>
+                <pre className="studio-sql-code">
+                  <code>{K8S_SECRET_SNIPPET}</code>
+                </pre>
+              </div>
+            ) : null}
+          </>
         ) : (
           <p className="studio-muted">{reportError || t("admin_sec_error")}</p>
         )}

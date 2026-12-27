@@ -54,7 +54,7 @@ Everything else is automatic. PRs to `main` are gated by `ci.yml` (lint + build)
 
 ## Security & runtime secrets
 
-- Optional server-only K8s env vars: `ADMIN_ALLOWED_EMAIL` (comma-separated admin allowlist for `/api/admin/*`) and `ADMIN_COOKIE_SECRET` (32-byte hex HMAC secret for `hpl_admin_session`).
+- Optional server-only K8s Secret `hppl-admin-secrets` is mounted via `envFrom` (`optional: true`) in `k8s/helm/hppl/templates/deployment.yaml`. Create it once on K3s with `ADMIN_ALLOWED_EMAIL` and `ADMIN_COOKIE_SECRET` (32-byte hex) and restart `deploy/hppl` to enable the server-side email allowlist without storing emails in Git.
 - Note: `deploy.yml` tag-bump step uses `secrets.GH_PAT`; if expired (`HTTP 401`), bump `k8s/helm/hppl/values.yaml` via a short-lived PR after the Docker image finishes pushing.
 
 ## One-time bootstrap

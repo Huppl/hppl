@@ -23,6 +23,10 @@ spec:
         - name: hppl
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - secretRef:
+                name: hppl-admin-secrets
+                optional: true
           securityContext:
             runAsNonRoot: true
             runAsUser: 1001

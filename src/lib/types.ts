@@ -145,3 +145,80 @@ export interface SecurityCheckReport {
   };
   checks: SecurityCheckItem[];
 }
+
+// ── Privacy-First Site Analytics ──
+
+export type AnalyticsEventType =
+  | "pageview"
+  | "project_view"
+  | "contact_click"
+  | "project_external_click"
+  | "email_copy";
+
+export type AnalyticsRange = "7d" | "30d" | "90d" | "all";
+
+export type AnalyticsDeviceType = "desktop" | "mobile" | "tablet";
+
+export interface AnalyticsDailyPoint {
+  date: string; // YYYY-MM-DD (UTC)
+  pageviews: number;
+  uniqueVisitors: number;
+  clicks: number;
+}
+
+export interface AnalyticsSourceStat {
+  source: string;
+  visits: number;
+  share: number;
+}
+
+export interface AnalyticsPageStat {
+  path: string;
+  views: number;
+  uniqueVisitors: number;
+}
+
+export interface AnalyticsProjectStat {
+  projectId: number;
+  views: number;
+  externalClicks: number;
+}
+
+export interface AnalyticsClickStat {
+  eventType: "contact_click" | "project_external_click" | "email_copy";
+  label: string;
+  url: string;
+  clicks: number;
+}
+
+export interface AnalyticsRecentEvent {
+  id: number;
+  createdAt: string;
+  eventType: AnalyticsEventType;
+  path: string;
+  referrerHost: string;
+  utmSource: string | null;
+  deviceType: AnalyticsDeviceType;
+  targetLabel: string | null;
+  projectId: number | null;
+}
+
+export interface AnalyticsReport {
+  range: AnalyticsRange;
+  generatedAt: string;
+  summary: {
+    pageviews: number;
+    uniqueVisitors: number;
+    projectViews: number;
+    linkClicks: number;
+    emailCopies: number;
+    clickThroughRate: number;
+  };
+  dailySeries: AnalyticsDailyPoint[];
+  sources: AnalyticsSourceStat[];
+  topPages: AnalyticsPageStat[];
+  topProjects: AnalyticsProjectStat[];
+  linkClicks: AnalyticsClickStat[];
+  devices: Record<AnalyticsDeviceType, number>;
+  recentEvents: AnalyticsRecentEvent[];
+}

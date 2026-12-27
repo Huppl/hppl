@@ -226,17 +226,27 @@ record(
 // 6. API route guards
 const loginRoute = readRel("src/app/api/admin/login/route.ts") ?? "";
 const securityCheckRoute = readRel("src/app/api/admin/security-check/route.ts") ?? "";
+const adminAnalyticsRoute = readRel("src/app/api/admin/analytics/route.ts") ?? "";
+const collectAnalyticsRoute = readRel("src/app/api/analytics/collect/route.ts") ?? "";
 const loginGuarded =
   loginRoute.includes("verifySameOrigin(") && loginRoute.includes("checkLoginRateLimit(");
 const checkGuarded = securityCheckRoute.includes("verifySupabaseBearerToken(");
+const analyticsAdminGuarded =
+  adminAnalyticsRoute.includes("verifySupabaseBearerToken(") &&
+  adminAnalyticsRoute.includes("verifySameOrigin(");
+const analyticsCollectGuarded = collectAnalyticsRoute.includes("verifySameOrigin(");
 record(
-  loginGuarded && checkGuarded,
-  "Admin API routes enforce origin, rate-limit, and Bearer JWT checks",
+  loginGuarded && checkGuarded && analyticsAdminGuarded && analyticsCollectGuarded,
+  "Admin & analytics API routes enforce origin, rate-limit, and Bearer JWT checks",
   !loginGuarded
     ? "login route missing verifySameOrigin or checkLoginRateLimit"
     : !checkGuarded
       ? "security-check route missing verifySupabaseBearerToken"
-      : "verified",
+      : !analyticsAdminGuarded
+        ? "admin analytics route missing Bearer JWT or origin check"
+        : !analyticsCollectGuarded
+          ? "analytics collect route missing verifySameOrigin"
+          : "verified",
 );
 
 // 7. Kubernetes deployment hardening

@@ -4,7 +4,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
@@ -104,29 +105,35 @@ function SortableContactRow({
     trimmedUrl.length > 0 &&
     sanitizeExternalUrl(trimmedUrl, { allowMailto: true, allowTel: true }) === null;
 
+  const stopDrag = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+  };
+
   return (
     <div
       ref={setNodeRef}
       style={style}
+      data-draggable="true"
       className={`studio-item-row studio-item-row--contact${isDragging ? " is-dragging" : ""}`}
+      title={t("admin_drag_card_hint")}
+      {...attributes}
+      {...listeners}
     >
       <div className="studio-item-controls">
-        <button
-          type="button"
-          className="studio-icon-btn studio-icon-btn--sm studio-drag-handle ui-focus"
-          aria-label={t("admin_drag")}
-          title={t("admin_drag")}
-          {...attributes}
-          {...listeners}
-        >
+        <span className="studio-drag-badge" aria-hidden="true">
           <GripIcon />
-        </button>
+        </span>
         <span className="studio-proj-idx tabular-nums">
           {String(index + 1).padStart(2, "0")}
         </span>
       </div>
 
-      <div className="studio-item-fields studio-item-fields--contact">
+      <div
+        className="studio-item-fields studio-item-fields--contact"
+        onPointerDown={stopDrag}
+        onMouseDown={stopDrag}
+        onTouchStart={stopDrag}
+      >
         <div className="studio-field-group">
           <label htmlFor={`${idPrefix}-lbl`} className="studio-label">
             {t("admin_contact_name")}
@@ -161,7 +168,12 @@ function SortableContactRow({
         </div>
       </div>
 
-      <div className="studio-contact-actions">
+      <div
+        className="studio-contact-actions"
+        onPointerDown={stopDrag}
+        onMouseDown={stopDrag}
+        onTouchStart={stopDrag}
+      >
         <button
           type="button"
           className={`studio-btn studio-btn--sm ui-press ui-focus${
@@ -267,7 +279,8 @@ export function CollaborationTab({
   const saveTimerRef = useRef<number | null>(null);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
