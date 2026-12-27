@@ -43,3 +43,105 @@ export interface Contact {
 export interface Laboratory {
   content: string;
 }
+
+// ── Structured Site Content (stored as JSON in `laboratory.content`, id = 1) ──
+
+export interface LocalizedText {
+  ru: string;
+  en: string;
+}
+
+export interface AboutFact {
+  id: string;
+  label: LocalizedText;
+  value: LocalizedText;
+}
+
+export interface DisciplineItem {
+  id: string;
+  label: LocalizedText;
+  filterCategory: CategoryValue | "";
+  visible: boolean;
+}
+
+export type ArchiveGridDensity = "editorial" | "compact" | "wide";
+
+export type ProjectSpanOverride = "auto" | "standard" | "wide";
+
+export interface DisplaySettings {
+  defaultArchiveView: "visual" | "index";
+  archiveGridDensity: ArchiveGridDensity;
+  stageAutoplay: boolean;
+  projectSpanOverrides: Record<string, ProjectSpanOverride>;
+}
+
+export interface CollaborationSettings {
+  title: LocalizedText;
+  description: LocalizedText;
+  availabilityEnabled: boolean;
+  availabilityText: LocalizedText;
+}
+
+export interface AboutSettings {
+  title: LocalizedText;
+  bio: LocalizedText;
+  facts: AboutFact[];
+}
+
+export interface SiteContentConfig {
+  __hpl_v: 2;
+  about: AboutSettings;
+  disciplinesHeading: LocalizedText;
+  disciplines: DisciplineItem[];
+  collaboration: CollaborationSettings;
+  display: DisplaySettings;
+}
+
+// ── Explicit Database / Auth / Security Result Contracts ──
+
+export interface DbResult<T = void> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+}
+
+export interface FetchStatusResult<T> {
+  data: T;
+  error: string | null;
+  connected: boolean;
+}
+
+export interface AdminUserInfo {
+  id: string;
+  email: string;
+  lastSignInAt?: string | null;
+}
+
+export interface SecurityCheckItem {
+  id: string;
+  status: "pass" | "warn" | "fail";
+  label: string;
+  detail: string;
+}
+
+export interface SecurityCheckReport {
+  checkedAt: string;
+  user: AdminUserInfo;
+  supabase: {
+    configured: boolean;
+    connected: boolean;
+    projectsCount: number | null;
+    laboratoryRowPresent: boolean;
+    contactsCount: number | null;
+    error: string | null;
+  };
+  server: {
+    productionMode: boolean;
+    httpsRequest: boolean;
+    adminEmailAllowlistConfigured: boolean;
+    loginRateLimitEnabled: boolean;
+    sameOriginCheckEnabled: boolean;
+    securityHeadersConfigured: boolean;
+  };
+  checks: SecurityCheckItem[];
+}

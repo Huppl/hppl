@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useLang } from "@/lib/i18n";
 import { useProjects } from "@/lib/projects-store";
@@ -25,9 +26,86 @@ function CrosshairIcon({ className }: { className: string }) {
 export function Hero() {
   const { t } = useLang();
   const { projects, loaded } = useProjects();
+  const heroRef = useRef<HTMLElement>(null);
+  const offsetRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+
+    const reducedMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const fineMq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    let rafId: number | null = null;
+    let lastClientX = 0;
+    let lastClientY = 0;
+
+    const resetOptical = () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      hero.style.setProperty("--ch-y", "0px");
+      hero.style.setProperty("--ch-rot", "0deg");
+      hero.removeAttribute("data-ch-active");
+      if (offsetRef.current) {
+        offsetRef.current.textContent = "Δ+0.00";
+      }
+    };
+
+    const applyOptical = () => {
+      rafId = null;
+      if (reducedMq.matches || !fineMq.matches) return;
+      const rect = hero.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = Math.max(
+        -1,
+        Math.min(1, ((lastClientX - rect.left) / rect.width - 0.5) * 2),
+      );
+      const ny = Math.max(
+        -1,
+        Math.min(1, ((lastClientY - rect.top) / rect.height - 0.5) * 2),
+      );
+      hero.style.setProperty("--ch-y", `${(ny * 14).toFixed(1)}px`);
+      hero.style.setProperty("--ch-rot", `${(nx * 20).toFixed(1)}deg`);
+      hero.setAttribute("data-ch-active", "true");
+      if (offsetRef.current) {
+        const delta = ny * 0.25;
+        const sign = delta >= 0 ? "+" : "";
+        offsetRef.current.textContent = `Δ${sign}${delta.toFixed(2)}`;
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (reducedMq.matches || !fineMq.matches || e.pointerType !== "mouse") {
+        return;
+      }
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(applyOptical);
+      }
+    };
+
+    const onMotionChange = () => {
+      if (reducedMq.matches) resetOptical();
+    };
+
+    hero.addEventListener("pointermove", onPointerMove, { passive: true });
+    hero.addEventListener("pointerleave", resetOptical, { passive: true });
+    window.addEventListener("blur", resetOptical);
+    reducedMq.addEventListener("change", onMotionChange);
+
+    return () => {
+      hero.removeEventListener("pointermove", onPointerMove);
+      hero.removeEventListener("pointerleave", resetOptical);
+      window.removeEventListener("blur", resetOptical);
+      reducedMq.removeEventListener("change", onMotionChange);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   return (
-    <section className="hero-section" id="top">
+    <section ref={heroRef} className="hero-section" id="top">
       <video
         className="hero-video"
         src="/videos/hero-bg.mp4"
@@ -47,6 +125,13 @@ export function Hero() {
       </div>
 
       <div className="hero-meta-bar">
+        <span
+          ref={offsetRef}
+          className="hero-optical-delta tabular-nums"
+          aria-hidden="true"
+        >
+          Δ+0.00
+        </span>
         <span className="tabular-nums">{t("hero_coords")}</span>
         {loaded && projects.length > 0 ? (
           <span className="hero-count tabular-nums">
@@ -75,7 +160,11 @@ export function Hero() {
           <p className="hero-role">{t("hero_role")}</p>
 
           <div className="hero-actions">
-            <a href="#works" className="btn-primary ui-press ui-focus">
+            <a
+              href="#works"
+              className="btn-primary ui-press ui-magnetic ui-focus"
+              data-magnetic="5"
+            >
               <span>{t("hero_cta")}</span>
               <svg
                 className="icon-svg ui-icon-nudge"

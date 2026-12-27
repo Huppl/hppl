@@ -590,8 +590,98 @@
   transition: opacity 260ms var(--ui-ease-out);
 }
 
+/* ── Tactile Magnetic Pull (uses individual `translate`, never `transform`) ── */
+.ui-magnetic {
+  translate: var(--mag-x, 0px) var(--mag-y, 0px);
+  transition: translate 380ms var(--ui-spring-pop);
+}
+
+.ui-magnetic[data-magnetic-active="true"] {
+  transition: translate 140ms var(--ui-ease-out);
+}
+
+.ui-press.ui-magnetic {
+  transition:
+    transform var(--ui-release) var(--ui-spring-pop),
+    translate 380ms var(--ui-spring-pop),
+    background-color var(--ui-hover) var(--ui-ease-color),
+    border-color var(--ui-hover) var(--ui-ease-color),
+    color var(--ui-hover) var(--ui-ease-color),
+    box-shadow var(--ui-hover) var(--ui-ease-color),
+    filter var(--ui-hover) var(--ui-ease-color),
+    outline-offset var(--ui-focus) var(--ui-ease-out),
+    outline-color var(--ui-focus) var(--ui-ease-out);
+}
+
+.ui-press.ui-magnetic[data-magnetic-active="true"] {
+  transition:
+    transform var(--ui-release) var(--ui-spring-pop),
+    translate 140ms var(--ui-ease-out),
+    background-color var(--ui-hover) var(--ui-ease-color),
+    border-color var(--ui-hover) var(--ui-ease-color),
+    color var(--ui-hover) var(--ui-ease-color),
+    box-shadow var(--ui-hover) var(--ui-ease-color),
+    filter var(--ui-hover) var(--ui-ease-color),
+    outline-offset var(--ui-focus) var(--ui-ease-out),
+    outline-color var(--ui-focus) var(--ui-ease-out);
+}
+
+.ui-press.ui-magnetic:active:not(:disabled):not([aria-disabled="true"]),
+.ui-press.ui-magnetic[data-pressed] {
+  transition-duration:
+    var(--ui-press-down),
+    140ms,
+    var(--ui-press-down),
+    var(--ui-press-down),
+    var(--ui-press-down),
+    var(--ui-press-down),
+    var(--ui-press-down),
+    var(--ui-press-down),
+    var(--ui-press-down);
+  transition-timing-function: var(--ui-ease-out);
+}
+
+/* ── 1px Crimson Scroll Registration Gauge ── */
+.hud-scroll-gauge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(var(--scroll-progress, 0));
+  pointer-events: none;
+  will-change: transform;
+}
+
 /* ── Reduced motion: keep every state change visible, drop travel/springs ── */
 @media (prefers-reduced-motion: reduce) {
+  .ui-magnetic {
+    translate: none;
+  }
+
+  .ui-magnetic:not(.ui-press) {
+    transition: none;
+  }
+
+  .ui-press.ui-magnetic {
+    transition-property:
+      background-color,
+      border-color,
+      color,
+      filter,
+      opacity,
+      box-shadow,
+      outline-offset,
+      outline-color;
+  }
+
+  .hud-scroll-gauge {
+    transition: none;
+    display: none;
+  }
+
   .ui-tilt {
     transform: none;
     transition-duration: 0.01ms;

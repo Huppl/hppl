@@ -11,6 +11,8 @@ import Link from "next/link";
 import { useLang } from "@/lib/i18n";
 import { fixWidows } from "@/lib/typograf";
 import { useProjects } from "@/lib/projects-store";
+import { sanitizeMediaUrl } from "@/lib/security";
+import { useSiteContent } from "@/lib/site-store";
 import { CATEGORIES } from "@/data/site";
 import {
   MediaPreview,
@@ -88,6 +90,7 @@ function getInitials(title: string | null | undefined): string {
 export function Works() {
   const { lang, t } = useLang();
   const { projects, loaded } = useProjects();
+  const { siteContent, loaded: siteLoaded } = useSiteContent();
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [cycleKey, setCycleKey] = useState(0);
@@ -105,8 +108,17 @@ export function Works() {
 
   const stageRef = useRef<HTMLElement>(null);
   const ambientStackRef = useRef<HTMLDivElement>(null);
+  const ledgerProofRef = useRef<HTMLDivElement>(null);
+  const ledgerRafRef = useRef<number | null>(null);
+  const ledgerTargetYRef = useRef<number>(0);
+  const manualViewOverrideRef = useRef(false);
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchStartXRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!siteLoaded || manualViewOverrideRef.current) return;
+    setViewMode(siteContent.display.defaultArchiveView);
+  }, [siteLoaded, siteContent.display.defaultArchiveView]);
 
   const featured = useMemo(() => {
     const pinned = projects.filter((p) => p.is_pinned);
@@ -120,6 +132,7 @@ export function Works() {
   const active = featured[safeIdx] ?? null;
 
   const autoplayRunning =
+    siteContent.display.stageAutoplay &&
     featured.length > 1 &&
     !reducedMotion &&
     !stageHover &&
@@ -139,8 +152,8 @@ export function Works() {
   // Listen for discipline filter jumps from Laboratory.tsx.
   useEffect(() => {
     const onExternalFilter = (e: Event) => {
-      const detail = (e as CustomEvent<CategoryValue>).detail;
-      if (detail && VALID_CATEGORIES.has(detail)) {
+      const detail = (e as CustomEvent<"all" | CategoryValue>).detail;
+      if (detail === "all" || (detail && VALID_CATEGORIES.has(detail))) {
         setFilter(detail);
       }
     };
@@ -163,6 +176,10 @@ export function Works() {
       mq.removeEventListener("change", syncMotion);
       document.removeEventListener("visibilitychange", syncVis);
       if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+      if (ledgerRafRef.current !== null) {
+        window.cancelAnimationFrame(ledgerRafRef.current);
+        ledgerRafRef.current = null;
+      }
     };
   }, []);
 
@@ -309,6 +326,53 @@ export function Works() {
     );
   }, [active, t]);
 
+  const scheduleProofY = useCallback(
+    (clientY: number) => {
+      if (reducedMotion || typeof window === "undefined") return;
+      ledgerTargetYRef.current = clientY;
+      if (ledgerRafRef.current !== null) return;
+      ledgerRafRef.current = window.requestAnimationFrame(() => {
+        ledgerRafRef.current = null;
+        const el = ledgerProofRef.current;
+        if (!el) return;
+        const plateH =
+          el.firstElementChild instanceof HTMLElement
+            ? el.firstElementChild.offsetHeight || 280
+            : 280;
+        const minY = 76;
+        const maxY = Math.max(minY, window.innerHeight - plateH - 24);
+        const clamped = Math.min(
+          maxY,
+          Math.max(minY, ledgerTargetYRef.current - plateH / 2),
+        );
+        el.style.setProperty("--proof-y", `${clamped.toFixed(1)}px`);
+      });
+    },
+    [reducedMotion],
+  );
+
+  const handleLedgerMouseMove = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (
+        reducedMotion ||
+        window.innerWidth < 1024 ||
+        !window.matchMedia("(hover: hover) and (pointer: fine)").matches
+      ) {
+        return;
+      }
+      scheduleProofY(e.clientY);
+    },
+    [reducedMotion, scheduleProofY],
+  );
+
+  const density = siteContent.display.archiveGridDensity;
+  const archiveGridClass =
+    density === "compact"
+      ? "archive-grid archive-grid--compact"
+      : density === "wide"
+        ? "archive-grid archive-grid--wide"
+        : "archive-grid";
+
   const renderDisciplines = (p: Project): string => {
     const cats = getProjectCategories(p);
     if (cats.length > 0) {
@@ -367,17 +431,18 @@ export function Works() {
                 className="stage-ambient-stack"
                 aria-hidden="true"
               >
-                {featured.map((item, idx) =>
-                  item.image && !isVideoUrl(item.image) ? (
+                {featured.map((item, idx) => {
+                  const safeAmbient = sanitizeMediaUrl(item.image);
+                  return safeAmbient && !isVideoUrl(safeAmbient) ? (
                     <img
                       key={item.id}
-                      src={item.image}
+                      src={safeAmbient}
                       alt=""
                       loading={idx === 0 ? "eager" : "lazy"}
                       className={`stage-ambient-img${idx === safeIdx ? " is-active" : ""}`}
                     />
-                  ) : null,
-                )}
+                  ) : null;
+                })}
               </div>
               <div className="stage-ambient-scrim" aria-hidden="true" />
 
@@ -391,7 +456,11 @@ export function Works() {
                   <div className="stage-topbar">
                     <div className="stage-topbar-left">
                       <span className="stage-counter tabular-nums">
-                        {String(safeIdx + 1).padStart(2, "0")}
+                        <span className="stage-counter-aperture">
+                          <span key={safeIdx} className="stage-counter-roll">
+                            {String(safeIdx + 1).padStart(2, "0")}
+                          </span>
+                        </span>
                         <span className="stage-counter-total">
                           {" "}
                           / {String(featured.length).padStart(2, "0")}
@@ -430,7 +499,8 @@ export function Works() {
                     <div className="stage-actions">
                       <Link
                         href={`/project/${active.id}`}
-                        className="btn-primary ui-press ui-focus"
+                        className="btn-primary ui-press ui-magnetic ui-focus"
+                        data-magnetic="5"
                       >
                         <span>{t("stage_open_case")}</span>
                         <svg
@@ -524,6 +594,7 @@ export function Works() {
                             {getInitials(active.title)}
                           </div>
                         )}
+                        <span className="stage-shutter-line" aria-hidden="true" />
                       </div>
                       <span className="ui-tilt-sheen" aria-hidden="true" />
                     </Link>
@@ -645,6 +716,7 @@ export function Works() {
                   className="view-switch-btn ui-press ui-press--on-dark ui-focus"
                   aria-pressed={viewMode === "visual"}
                   onClick={() => {
+                    manualViewOverrideRef.current = true;
                     setViewMode("visual");
                     setHoveredLedger(null);
                   }}
@@ -655,7 +727,10 @@ export function Works() {
                   type="button"
                   className="view-switch-btn ui-press ui-press--on-dark ui-focus"
                   aria-pressed={viewMode === "index"}
-                  onClick={() => setViewMode("index")}
+                  onClick={() => {
+                    manualViewOverrideRef.current = true;
+                    setViewMode("index");
+                  }}
                 >
                   {t("works_view_index")}
                 </button>
@@ -676,7 +751,7 @@ export function Works() {
             </div>
 
             {!loaded ? (
-              <div className="archive-grid" aria-busy="true">
+              <div className={archiveGridClass} aria-busy="true">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="archive-slot archive-slot--portrait">
                     <div className="archive-card">
@@ -698,9 +773,16 @@ export function Works() {
                 </button>
               </div>
             ) : viewMode === "visual" ? (
-              <div className="archive-grid">
+              <div className={archiveGridClass}>
                 {filtered.map((p, idx) => {
-                  const orientation = getOrientation(cardSizes[p.id], 1.28);
+                  const spanOverride =
+                    siteContent.display.projectSpanOverrides[String(p.id)];
+                  const orientation: Orientation =
+                    spanOverride === "wide"
+                      ? "wide"
+                      : spanOverride === "standard"
+                        ? "portrait"
+                        : getOrientation(cardSizes[p.id], 1.28);
                   const disciplines = renderDisciplines(p);
                   const year = extractYear(p.meta);
                   return (
@@ -774,6 +856,7 @@ export function Works() {
             ) : (
               <div
                 className="ledger-list"
+                onMouseMove={handleLedgerMouseMove}
                 onMouseLeave={() => setHoveredLedger(null)}
               >
                 {filtered.map((p, idx) => (
@@ -781,8 +864,22 @@ export function Works() {
                     key={p.id}
                     href={`/project/${p.id}`}
                     className="ledger-row ui-press ui-press--on-dark ui-press--surface ui-focus"
-                    onMouseEnter={() => setHoveredLedger(p)}
-                    onFocus={() => setHoveredLedger(p)}
+                    onMouseEnter={(e) => {
+                      setHoveredLedger(p);
+                      if (
+                        window.innerWidth >= 1024 &&
+                        window.matchMedia("(hover: hover) and (pointer: fine)").matches
+                      ) {
+                        scheduleProofY(e.clientY);
+                      }
+                    }}
+                    onFocus={(e) => {
+                      setHoveredLedger(p);
+                      if (window.innerWidth >= 1024) {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        scheduleProofY(rect.top + rect.height / 2);
+                      }
+                    }}
                     onBlur={() => setHoveredLedger(null)}
                   >
                     <span className="ledger-index tabular-nums">
@@ -829,20 +926,24 @@ export function Works() {
           </div>
         </div>
 
-        {/* Fixed Floating Exhibition Proof Plate (Desktop Index Mode) */}
-        {viewMode === "index" && hoveredLedger && hoveredLedger.image ? (
+        {/* Fixed Cursor-Tracking Exhibition Proof Plate (Desktop Index Mode) */}
+        {viewMode === "index" ? (
           <div
-            key={hoveredLedger.id}
-            className="ledger-proof"
+            ref={ledgerProofRef}
+            className="ledger-proof-track"
             aria-hidden="true"
           >
-            <MediaPreview
-              src={hoveredLedger.image}
-              alt=""
-              className="ledger-proof-media"
-              autoPlay={false}
-              preload="metadata"
-            />
+            {hoveredLedger && sanitizeMediaUrl(hoveredLedger.image) ? (
+              <div key={hoveredLedger.id} className="ledger-proof">
+                <MediaPreview
+                  src={hoveredLedger.image}
+                  alt=""
+                  className="ledger-proof-media"
+                  autoPlay={false}
+                  preload="metadata"
+                />
+              </div>
+            ) : null}
           </div>
         ) : null}
       </section>

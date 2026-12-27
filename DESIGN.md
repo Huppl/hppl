@@ -105,13 +105,22 @@ All interactive surfaces adopt the interaction kit (`src/styles/interaction.css`
 
 ## 6. Approved Signature Effects
 
-These five effects are authorized across the site:
+These ten effects are authorized across the site (with full `prefers-reduced-motion: reduce` fallbacks):
 
 1. **`fx:grain`** (`.grain-overlay`) — fixed subtle fractal noise film grain (`opacity: 0.10`, `mix-blend-mode: screen`, `pointer-events: none`, `aria-hidden="true"`).
 2. **`fx:blueprint-rails`** (`.rail-seam` + hero crosshairs) — full-width 1 px horizontal section seam with subtle vertical registration ticks aligned precisely to `.container` left/right edges, plus Swiss print registration crosshairs at real hero grid intersections.
 3. **`fx:hover-set`** (`.fx-dim-siblings`, `.fx-nudge`, `.fx-draw`) — on fine-pointer hover devices, hovering one item in nav/lists gently dims non-hovered siblings (`opacity: 0.42`), arrows nudge toward destination, links draw crisp underlines.
 4. **`fx:scroll-fade-edges`** (`.fx-scroll-fade`) — subtle horizontal edge-fade mask on scrollable category/filmstrip strips.
 5. **`fx:ruler-scrubber`** — darkroom barcode timeline ruler with crisp `#ff0040` vertical playhead needle controlling the Live Director's Monitor Stage (pointer click/drag + keyboard slider semantics).
+6. **`fx:scroll-gauge`** (`.hud-scroll-gauge`) — 1 px `--accent` horizontal registration hairline along the bottom edge of `.site-header` driven by GPU `scaleX(var(--scroll-progress, 0))` (hidden on `/admin` and non-scrollable views).
+7. **`fx:crosshair-track`** (`.hero-crosshair`, `.hero-optical-delta`) — fine-pointer damped optical shift (`--ch-y`, `--ch-rot`, opposite polarity) keeping the Swiss registration crosshairs locked onto the hero vertical guide rail with a subtle optical offset readout.
+8. **`fx:shutter-reveal`** (`.stage-poster-media-wrap`, `.stage-shutter-line`) — crisp darkroom aperture clip-path wipe + single 1 px `--accent` scanline sweep on active stage project transitions.
+9. **`fx:counter-roll`** (`.stage-counter-aperture`, `.stage-counter-roll`) — vertical masked mechanical frame counter roll (`01 → 02`) synced to stage selection.
+10. **`fx:magnetic-cta`** (`.ui-magnetic`, `[data-magnetic]`) — delegated subtle pointer attraction (`±4–5 px`) via CSS individual `translate` property (never colliding with `.ui-press` `transform: scale(...)`) on Hero CTA, Stage CTA, and desktop Lightbox controls.
+
+### Admin Studio Workspace (`/admin`)
+
+The `/admin` console inherits the exact Darkroom Monograph tokens (`#030303 → #0a0a0a → #121212 → #181818`), sharp `0px` frames, `2px` controls, `--accent-ink` (`#030303`) on solid `--accent` (`#ff0040`) fills, uncropped `object-fit: contain` artwork previews on `--mat-bg`, square-cap inline SVG icons (zero emoji), measured sliding `.ui-segmented` tabs, accessible drop zones, and explicit save/confirm states.
 
 ---
 

@@ -45,11 +45,17 @@ Everything else is automatic. PRs to `main` are gated by `ci.yml` (lint + build)
 |------|------|
 | `Dockerfile` | 3-stage build → Next.js standalone server on port 3000 |
 | `.dockerignore` | keeps `legacy/`, `node_modules`, docs, k8s out of the build |
-| `.env.production` | publishable `NEXT_PUBLIC_` values, baked in at build time |
-| `k8s/helm/hppl/` | Helm chart: Deployment, Service, Traefik IngressRoute |
+| `.env.production` | publishable `NEXT_PUBLIC_` Supabase values only (no admin email!), baked in at build time |
+| `k8s/helm/hppl/` | Helm chart: Deployment (`automountServiceAccountToken: false`, non-root `securityContext`, dropped capabilities), Service, Traefik IngressRoute |
 | `k8s/argocd/application.yaml` | the ArgoCD Application (apply once) |
 | `.github/workflows/deploy.yml` | build + push + tag-bump (on release) |
-| `.github/workflows/ci.yml` | lint + build gate (on pull request) |
+| `.github/workflows/ci.yml` | Node 22 lint + `npm run security:check` + build gate (on pull request) |
+| `docs/SECURITY.md` | Security audit report, runtime hardening, and Supabase RLS checklist |
+
+## Security & runtime secrets
+
+- Optional server-only K8s env vars: `ADMIN_ALLOWED_EMAIL` (comma-separated admin allowlist for `/api/admin/*`) and `ADMIN_COOKIE_SECRET` (32-byte hex HMAC secret for `hpl_admin_session`).
+- Note: `deploy.yml` tag-bump step uses `secrets.GH_PAT`; if expired (`HTTP 401`), bump `k8s/helm/hppl/values.yaml` via a short-lived PR after the Docker image finishes pushing.
 
 ## One-time bootstrap
 

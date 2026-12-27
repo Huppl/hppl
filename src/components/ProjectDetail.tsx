@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useLang } from "@/lib/i18n";
 import { fixWidows } from "@/lib/typograf";
 import { loadProjects } from "@/lib/projects-store";
+import { sanitizeExternalUrl, sanitizeMediaUrl } from "@/lib/security";
 import { CATEGORIES } from "@/data/site";
 import { Hud } from "@/components/Hud";
 import type { Project } from "@/lib/types";
@@ -231,10 +232,10 @@ export function ProjectDetail({ id }: { id: number }) {
     const urls: string[] = [];
     const seen = new Set<string>();
     const pushUnique = (raw: string | null | undefined) => {
-      const trimmed = raw?.trim();
-      if (!trimmed || seen.has(trimmed)) return;
-      seen.add(trimmed);
-      urls.push(trimmed);
+      const safe = sanitizeMediaUrl(raw);
+      if (!safe || seen.has(safe)) return;
+      seen.add(safe);
+      urls.push(safe);
     };
 
     pushUnique(project?.image);
@@ -398,7 +399,11 @@ export function ProjectDetail({ id }: { id: number }) {
     );
   }
 
-  const heroSrc = project.image?.trim() || null;
+  const heroSrc = sanitizeMediaUrl(project.image);
+  const safeExternalUrl = sanitizeExternalUrl(project.external_url);
+  const isExternalHttp = Boolean(
+    safeExternalUrl && /^https?:\/\//i.test(safeExternalUrl),
+  );
   const heroIsWide = Boolean(
     heroSize && heroSize.height > 0 && heroSize.width / heroSize.height >= HERO_WIDE_RATIO,
   );
@@ -436,7 +441,7 @@ export function ProjectDetail({ id }: { id: number }) {
                     <p className="project-meta">{fixWidows(project.meta)}</p>
                   ) : null}
 
-                  {paragraphs.length > 0 || project.external_url ? (
+                  {paragraphs.length > 0 || safeExternalUrl ? (
                     <div className="project-spread-body">
                       {paragraphs.length > 0 ? (
                         <div className="project-description text-paragraphs">
@@ -445,11 +450,11 @@ export function ProjectDetail({ id }: { id: number }) {
                           ))}
                         </div>
                       ) : null}
-                      {project.external_url ? (
+                      {safeExternalUrl ? (
                         <a
-                          href={project.external_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          href={safeExternalUrl}
+                          target={isExternalHttp ? "_blank" : undefined}
+                          rel={isExternalHttp ? "noopener noreferrer" : undefined}
                           className="project-external ui-press ui-press--on-dark ui-focus"
                         >
                           <span>{t("project_open_external")}</span>
@@ -504,7 +509,7 @@ export function ProjectDetail({ id }: { id: number }) {
                     ) : null}
                   </div>
 
-                  {paragraphs.length > 0 || project.external_url ? (
+                  {paragraphs.length > 0 || safeExternalUrl ? (
                     <div className="project-aside">
                       {paragraphs.length > 0 ? (
                         <div className="project-description text-paragraphs">
@@ -513,11 +518,11 @@ export function ProjectDetail({ id }: { id: number }) {
                           ))}
                         </div>
                       ) : null}
-                      {project.external_url ? (
+                      {safeExternalUrl ? (
                         <a
-                          href={project.external_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          href={safeExternalUrl}
+                          target={isExternalHttp ? "_blank" : undefined}
+                          rel={isExternalHttp ? "noopener noreferrer" : undefined}
                           className="project-external ui-press ui-press--on-dark ui-focus"
                         >
                           <span>{t("project_open_external")}</span>
@@ -750,7 +755,8 @@ export function ProjectDetail({ id }: { id: number }) {
             {galleryImages.length > 1 ? (
               <button
                 type="button"
-                className="lightbox-btn lightbox-arrow lightbox-arrow--desktop lightbox-prev ui-press ui-press--on-dark ui-focus"
+                className="lightbox-btn lightbox-arrow lightbox-arrow--desktop lightbox-prev ui-press ui-press--on-dark ui-magnetic ui-focus"
+                data-magnetic="4"
                 onClick={(e) => {
                   e.stopPropagation();
                   prevImage();
@@ -786,7 +792,8 @@ export function ProjectDetail({ id }: { id: number }) {
             {galleryImages.length > 1 ? (
               <button
                 type="button"
-                className="lightbox-btn lightbox-arrow lightbox-arrow--desktop lightbox-next ui-press ui-press--on-dark ui-focus"
+                className="lightbox-btn lightbox-arrow lightbox-arrow--desktop lightbox-next ui-press ui-press--on-dark ui-magnetic ui-focus"
+                data-magnetic="4"
                 onClick={(e) => {
                   e.stopPropagation();
                   nextImage();

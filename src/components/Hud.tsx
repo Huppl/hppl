@@ -36,6 +36,7 @@ export function Hud() {
   const [activeSection, setActiveSection] = useState<string | null>(null);
 
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const gaugeRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -62,6 +63,53 @@ export function Hud() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  // 1px crimson scroll registration gauge along the bottom edge of .site-header.
+  useEffect(() => {
+    const gauge = gaugeRef.current;
+    if (!gauge) return;
+    if (pathname?.startsWith("/admin")) {
+      gauge.style.setProperty("--scroll-progress", "0");
+      return;
+    }
+
+    let rafId: number | null = null;
+    const measure = () => {
+      rafId = null;
+      const maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      const progress =
+        maxScroll > 0
+          ? Math.min(1, Math.max(0, window.scrollY / maxScroll))
+          : 0;
+      gauge.style.setProperty("--scroll-progress", progress.toFixed(4));
+    };
+
+    const schedule = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(measure);
+      }
+    };
+
+    measure();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(schedule);
+      ro.observe(document.documentElement);
+    }
+
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      ro?.disconnect();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [pathname]);
 
   // Track visible section on home route for active nav hairline indicator.
   useEffect(() => {
@@ -262,6 +310,7 @@ export function Hud() {
             </button>
           </div>
         </div>
+        <span className="hud-scroll-gauge" aria-hidden="true" ref={gaugeRef} />
       </header>
 
       {navOpen ? (
