@@ -11,7 +11,7 @@ Next.js 16 app (App Router, React 19, TypeScript strict, Tailwind 4). Normative 
 - `src/app/page.tsx` — home page inside `ProjectsProvider`: `Hud → Hero → Works → Laboratory → Contact`.
 - `src/app/project/[id]/page.tsx` — client wrapper reading `id` via `useParams` and rendering `<ProjectDetail id={Number(id)} />`.
 - `src/app/fresh/page.tsx` — **projects-only** chronological feed (one card per project, no individual gallery slides). Sorted newest-first by upload timestamp `created_at` (fallback cover filename epoch ms, then `updated_at`, then `project.id` desc). Dynamic aspect-aware dense grid (`3`/`2`/`1` cols; wide covers `ratio >= 1.28` span 2 columns on `>=640px`), edge-to-edge full-color media with hover zoom, flush unboxed caption (title, locale-aware `<time>` in `ru-RU` / `en-US`, normalized disciplines), `data-reveal="fade-up"` wrappers, loading skeleton, empty state, and `<CardErrorBoundary>` around each semantic `<Link href="/project/[id]">`.
-- `src/app/admin/page.tsx` — dedicated admin route checking Supabase auth and mounting `<AdminPanel autoOpen={authenticated} />` inside `ProjectsProvider`.
+- `src/app/admin/page.tsx` — dedicated noindex route. `AdminPanel` handles Supabase auth and loads live data independently of the public fallback.
 
 ## Typography & Fonts (`src/app/fonts/`, `layout.tsx`)
 
@@ -33,7 +33,7 @@ All loaded families ship Cyrillic coverage (`font-synthesis: none`), with relaxe
 - `src/styles/interaction.css` — interaction kit (`.ui-press`, `.ui-press--on-dark`, `.ui-press--surface`, `.ui-focus`, `.ui-link`, `.ui-dim`, `.ui-switch`, `.ui-check`, `.ui-segmented`, `.ui-btn-state`, `.ui-swap`, `.ui-field`, `.ui-tilt`, `.ui-tilt-sheen`, `.fx-dim-siblings`, `.fx-scroll-fade`), plus scroll/mount reveal rules (`[data-reveal="fade-up"]`, `[data-reveal="line-mask"]`, `.rail-seam` scaleX draw).
 - `src/styles/home.css` — home page styles (Kinetic Poster Hero, Live Darkroom Stage, Archive Visual/Index, About, Contact).
 - `src/styles/editorial.css` — `/project/[id]` dynamic proportional hero spread (portrait/square side-by-side vs wide stacked), uniform `6/4/3/2`-column left-to-right `3:2` contact-sheet gallery tile grid (`object-fit: cover`, hover/focus index reveal), tight uncropped scroll stack, Lightbox open keyframes, relaxed typography, Previous/Next footer, `.project-missing`, `/fresh` projects-only dynamic grid, and darkroom skeletons. Full natural color, zero `grayscale(1)`.
-- `src/styles/admin.css` — `/admin` drawer, auth modal, tag picker, gallery drag manager, and pending multi-upload overlay mapped to darkroom tokens (`padding-top: var(--header-h)` clearance).
+- `src/styles/admin.css` — `/admin` full-height workspace, login, responsive list and editor. The dedicated header replaces Hud. Motion respects reduced motion.
 
 ## Components (`src/components/`)
 
@@ -48,7 +48,8 @@ All loaded families ship Cyrillic coverage (`font-synthesis: none`), with relaxe
 | `Contact` | yes | Contact links (Supabase read, static fallback) |
 | `ProjectDetail` | yes | Case study (`/project/[id]`): darkroom spread skeleton, dynamic proportional cover (12-col portrait/square spread vs constrained wide cover via `onNaturalSize`), relaxed typography, deduplicated gallery with uniform `6/4/3/2`-column left-to-right `3:2` contact-sheet tile grid (full-bleed `cover` thumbnails with hover zoom & hover/focus index), tight uncropped scroll stack, `aria-pressed` Grid/Scroll toggle, animated accessible Lightbox (`role="dialog"`, scroll lock, focus trap & return, `Escape`/arrows), `data-reveal="fade-up"` wrappers, and Previous/Next project nav sorted to match `ProjectsProvider` |
 | `MediaPreview` | yes | Unified image/GIF/video renderer reporting natural media dimensions |
-| `AdminPanel` | yes | Auth + CRUD drawer for projects, media uploads, laboratory, and contacts |
+| `AdminPanel` | yes | Auth, search, editing, batch save, ordering, laboratory and contacts |
+| `StudioMedia` | yes | Cover and gallery controls, sortable list, local previews, file selection and zoom dialog |
 | `CardErrorBoundary` | yes | Error boundary isolating individual cards in `/fresh` |
 | `GrainOverlay` | no | Fixed SVG film grain overlay (`fx:grain`) |
 

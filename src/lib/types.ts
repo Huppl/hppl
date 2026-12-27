@@ -11,6 +11,7 @@ export type CategoryValue =
   | "motion";
 
 export interface GalleryItem {
+  name?: string; // editor label, independent of the Storage path
   url: string;
   uploadedAt: string; // ISO date string
 }

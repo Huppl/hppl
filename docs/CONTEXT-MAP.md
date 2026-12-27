@@ -41,9 +41,9 @@ src/
     interaction.css       .ui-press, .ui-focus, .ui-link, .ui-dim, controls, hover/scroll fx
     home.css              home page styles (Hero, Live Darkroom Stage, Archive, About, Contact)
     editorial.css         /project/[id] & /fresh styles, Lightbox, skeletons
-    admin.css             /admin drawer & media uploader styles
+    admin.css             /admin workspace and media controls
   components/             InteractionInit, Hud, Hero, Works, Laboratory, Contact,
-                          ProjectDetail, MediaPreview, AdminPanel, CardErrorBoundary, GrainOverlay
+                          ProjectDetail, MediaPreview, AdminPanel, StudioMedia, CardErrorBoundary, GrainOverlay
   lib/                    i18n, translations, supabase (optional client), projects-store, types
   data/                   projects.ts (static fallback), site.ts (categories, defaults)
 legacy/                   ORIGINAL static HTML/CSS/JS — reference only, not built

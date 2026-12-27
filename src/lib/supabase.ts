@@ -29,8 +29,9 @@ async function convertToWebP(file: File, quality = 0.82): Promise<Blob | null> {
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
+    if (!ctx) { bitmap.close(); return null; }
     ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
     return new Promise((resolve) => {
       canvas.toBlob(
         (blob) => resolve(blob),
@@ -65,9 +66,12 @@ export async function sbUploadImage(
     contentType = "image/gif";
   } else {
     const webpBlob = await convertToWebP(file);
-    if (webpBlob) {
+    if (webpBlob?.type === "image/webp") {
       uploadBlob = webpBlob;
       contentType = "image/webp";
+    } else {
+      ext = ({ "image/png": "png", "image/jpeg": "jpg", "image/avif": "avif", "image/webp": "webp" } as Record<string, string>)[file.type];
+      if (!ext) return { url: null };
     }
   }
 
@@ -108,7 +112,8 @@ export async function sbSignIn(password: string) {
 }
 
 export async function sbSignOut() {
-  await sb?.auth.signOut();
+  const result = await sb?.auth.signOut();
+  if (result?.error) throw result.error;
 }
 
 export async function sbIsAuthenticated(): Promise<boolean> {
@@ -214,7 +219,7 @@ export function normalizeTags(
 function extractGalleryUrl(item: unknown): string {
   if (typeof item === "string") {
     // Plain URL string
-    if (item.startsWith("http")) return item;
+    if (item.startsWith("http") || item.startsWith("/")) return item;
     // Try parsing as JSON (single or double-encoded)
     try {
       const parsed = JSON.parse(item);
@@ -232,21 +237,35 @@ function extractGalleryUrl(item: unknown): string {
 function normalizeGalleryItem(item: unknown, fallbackDate: string): GalleryItem {
   const url = extractGalleryUrl(item);
   if (!url) return { url: "", uploadedAt: fallbackDate };
-  if (item && typeof item === "object" && typeof (item as { uploadedAt?: string }).uploadedAt === "string") {
-    return { url, uploadedAt: (item as { uploadedAt: string }).uploadedAt };
+  let meta: unknown = item;
+  if (typeof item === "string" && item.trimStart().startsWith("{")) {
+    try { meta = JSON.parse(item); } catch { /* legacy URL only */ }
   }
-  if (typeof item === "string") {
-    try {
-      const parsed = JSON.parse(item);
-      if (parsed && typeof parsed === "object" && typeof parsed.uploadedAt === "string") {
-        return { url, uploadedAt: parsed.uploadedAt };
-      }
-    } catch { /* ignore */ }
-  }
-  return { url, uploadedAt: fallbackDate };
+  const fields = meta as Partial<GalleryItem> | null;
+  return {
+    url,
+    uploadedAt: typeof fields?.uploadedAt === "string" ? fields.uploadedAt : fallbackDate,
+    ...(typeof fields?.name === "string" ? { name: fields.name } : {}),
+  };
 }
 
-export async function sbFetchProjects(): Promise<Project[]> {
+// The deployed column is text[]. Named frames use the existing JSON reader.
+function projectPayload({ gallery, ...fields }: Partial<Project>) {
+  const values = gallery?.map(g => g.name ? JSON.stringify(g) : g.url);
+  return { ...fields, ...(gallery === undefined ? {} : { gallery: values ?? null }) };
+}
+
+function readProject(p: Project): Project {
+  return {
+    ...p,
+    tags: normalizeTags(p.tags, p.category),
+    gallery: Array.isArray(p.gallery)
+      ? p.gallery.map(item => normalizeGalleryItem(item, p.updated_at ?? "")).filter(g => g.url)
+      : [],
+  };
+}
+
+export async function sbFetchProjects(strict = false): Promise<Project[]> {
   if (!sb) return [];
   const { data, error } = await sb
     .from("projects")
@@ -255,32 +274,23 @@ export async function sbFetchProjects(): Promise<Project[]> {
     .order("order_index", { ascending: true })
     .order("id", { ascending: true });
   if (error) {
+    if (strict) throw error;
     console.error("sbFetchProjects:", error.message);
     return [];
   }
-  // Normalize gallery & tags: Supabase text[] columns can hold double-encoded JSON
-  // or character-split fragments from legacy writes.
-  return ((data as Project[]) ?? []).map((p) => ({
-    ...p,
-    tags: normalizeTags(p.tags, p.category),
-    gallery: Array.isArray(p.gallery)
-      ? (p.gallery
-          .map((item: unknown) => normalizeGalleryItem(item, p.updated_at ?? ""))
-          .filter((g: GalleryItem) => g.url !== "") as GalleryItem[])
-      : p.gallery ?? null,
-  }));
+  return ((data as Project[]) ?? []).map(readProject);
 }
 
 export async function sbInsertProject(
   project: Partial<Project>,
 ): Promise<Project | null> {
   if (!sb) return null;
-  const { data, error } = await sb.from("projects").insert(project).select().single();
+  const { data, error } = await sb.from("projects").insert(projectPayload(project)).select().single();
   if (error) {
     console.error("sbInsertProject:", error.message);
     return null;
   }
-  return data as Project;
+  return readProject(data as Project);
 }
 
 export async function sbUpdateProject(
@@ -290,21 +300,21 @@ export async function sbUpdateProject(
   if (!sb) return false;
   const { error } = await sb
     .from("projects")
-    .update({ ...fields, updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .update({ ...projectPayload(fields), updated_at: new Date().toISOString() })
+    .eq("id", id).select("id").single();
   if (error) console.error("sbUpdateProject:", error.message);
   return !error;
 }
 
 export async function sbDeleteProject(id: number): Promise<boolean> {
   if (!sb) return false;
-  const { error } = await sb.from("projects").delete().eq("id", id);
+  const { error } = await sb.from("projects").delete().eq("id", id).select("id").single();
   if (error) console.error("sbDeleteProject:", error.message);
   return !error;
 }
 
 // ---------- Laboratory (single row, id = 1) ----------
-export async function sbFetchLaboratory(): Promise<Laboratory> {
+export async function sbFetchLaboratory(strict = false): Promise<Laboratory> {
   if (!sb) return { content: "" };
   const { data, error } = await sb
     .from("laboratory")
@@ -312,6 +322,7 @@ export async function sbFetchLaboratory(): Promise<Laboratory> {
     .eq("id", 1)
     .maybeSingle();
   if (error) {
+    if (strict) throw error;
     console.error("sbFetchLaboratory:", error.message);
     return { content: "" };
   }
@@ -322,13 +333,13 @@ export async function sbSaveLaboratory(content: string): Promise<boolean> {
   if (!sb) return false;
   const { error } = await sb
     .from("laboratory")
-    .upsert({ id: 1, content, updated_at: new Date().toISOString() });
+    .upsert({ id: 1, content, updated_at: new Date().toISOString() }).select("id").single();
   if (error) console.error("sbSaveLaboratory:", error.message);
   return !error;
 }
 
 // ---------- Contacts ----------
-export async function sbFetchContacts(): Promise<Contact[]> {
+export async function sbFetchContacts(strict = false): Promise<Contact[]> {
   if (!sb) return [];
   const { data, error } = await sb
     .from("contacts")
@@ -336,6 +347,7 @@ export async function sbFetchContacts(): Promise<Contact[]> {
     .order("sort_order", { ascending: true })
     .order("id", { ascending: true });
   if (error) {
+    if (strict) throw error;
     console.error("sbFetchContacts:", error.message);
     return [];
   }
@@ -359,14 +371,14 @@ export async function sbUpdateContact(
   fields: Partial<Contact>,
 ): Promise<boolean> {
   if (!sb) return false;
-  const { error } = await sb.from("contacts").update(fields).eq("id", id);
+  const { error } = await sb.from("contacts").update(fields).eq("id", id).select("id").single();
   if (error) console.error("sbUpdateContact:", error.message);
   return !error;
 }
 
 export async function sbDeleteContact(id: number): Promise<boolean> {
   if (!sb) return false;
-  const { error } = await sb.from("contacts").delete().eq("id", id);
+  const { error } = await sb.from("contacts").delete().eq("id", id).select("id").single();
   if (error) console.error("sbDeleteContact:", error.message);
   return !error;
 }

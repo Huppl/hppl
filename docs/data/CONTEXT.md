@@ -20,7 +20,7 @@ just can't use the admin panel.
 ## Supabase tables
 
 - `projects`: `id`, `title`, `meta`, `category`, `image`, `description`,
-  `link?`, `sort_order?`, `updated_at`. `category` is one of the `CATEGORIES`
+  `tags`, `gallery`, `external_url?`, `is_pinned`, `order_index`, `updated_at`. `category` is one of the `CATEGORIES`
   values in `src/data/site.ts` (`3d web branding art ai type motion`).
 - `laboratory`: single row `id = 1`, `content`, `updated_at`. Shown as "About me"
   in the UI (the table name stays `laboratory` internally).
@@ -34,21 +34,23 @@ Types are in `src/lib/types.ts`; the typed data-access functions
 
 ## The admin panel
 
-- Bottom-right `ADMIN` button. It signs in via Supabase Auth
-  (`ADMIN_EMAIL` + the password you type) and opens a side panel.
-- **Home** (`AdminPanel`): three tabs — projects, laboratory, contacts. Edits
-  write straight to Supabase and update the on-screen list live (shared
-  `ProjectsProvider`).
-- **Project page** (`ProjectDetail`): edits the single current project.
-- Without Supabase configured, sign-in fails and the panel does nothing.
-
-## Making edits permanent for everyone WITHOUT Supabase
-
-The admin panel's **"Export code"** button copies the current project list as a
-`PROJECTS_DEFAULT = [...]` array. Paste it into `src/data/projects.ts` and commit
-— that's the static fallback everyone sees. This is the intended flow when you're
-not running Supabase, and it's the most agent-friendly path: **projects are just a
-TypeScript file you can edit directly.**
+- Visit `/admin` and sign in with the configured Supabase account. RLS controls writes.
+  Each section reads live rows in strict mode. Read failures show a retry action.
+  The editor never writes the public static fallback into a disconnected database.
+- Project changes are a local draft. Saving uploads up to three files at once,
+  reuses successful uploads on retry, then inserts or updates one project.
+  Storage and database writes are separate. Abandoned uploads may remain in
+  Storage. Removing a reference never deletes a potentially shared file.
+- Gallery storage remains `text[]`. Unnamed frames use plain URLs, named frames
+  use JSON strings containing `url`, `name` and `uploadedAt`. Labels are internal.
+  A named cover is stored in `image` and as the first named entry. Both the
+  editor and ProjectDetail deduplicate it by URL. Selecting a gallery frame
+  as cover swaps it with the previous cover.
+- The sidebar reorders saved projects within pinned or unpinned groups.
+  Changes write immediately. A partial failure triggers a fresh read.
+  Export downloads the saved catalogue as `projects.ts`.
+- About and contacts use explicit saves. Deletion requires confirmation.
+  Without Supabase, edit the static files directly.
 
 ## Env vars
 
