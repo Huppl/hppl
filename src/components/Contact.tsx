@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLang } from "@/lib/i18n";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 import { sanitizeExternalUrl } from "@/lib/security";
 import { pickLocalized } from "@/lib/site-content";
 import { useSiteContent } from "@/lib/site-store";
@@ -114,6 +115,13 @@ export function Contact() {
                     href={safeUrl}
                     target={external ? "_blank" : undefined}
                     rel={external ? "noopener noreferrer" : undefined}
+                    onClick={() =>
+                      trackAnalyticsEvent({
+                        eventType: "contact_click",
+                        targetLabel: label,
+                        targetUrl: safeUrl,
+                      })
+                    }
                   >
                     <span className="contact-row-label">{fixWidows(label)}</span>
                     <span className="contact-row-right">
@@ -140,7 +148,14 @@ export function Contact() {
                       className="contact-copy-btn ui-press ui-press--on-dark ui-focus"
                       data-copied={isCopied ? "true" : undefined}
                       aria-live="polite"
-                      onClick={() => handleCopy(c.id, stripMailto(safeUrl))}
+                      onClick={() => {
+                        trackAnalyticsEvent({
+                          eventType: "email_copy",
+                          targetLabel: label,
+                          targetUrl: safeUrl,
+                        });
+                        void handleCopy(c.id, stripMailto(safeUrl));
+                      }}
                     >
                       <span
                         className="ui-swap"

@@ -5,7 +5,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
@@ -120,12 +121,19 @@ function ProjectCardOrRow({
   const mediaCount = (project.image ? 1 : 0) + (project.gallery?.length ?? 0);
   const indexLabel = String(index + 1).padStart(2, "0");
 
+  const stopDragPropagation = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+  };
+
   const spanControl = (
     <div
       className="studio-mini-segs"
       role="group"
       aria-label={t("admin_span_label")}
-      onClick={(e) => e.stopPropagation()}
+      onClick={stopDragPropagation}
+      onPointerDown={stopDragPropagation}
+      onMouseDown={stopDragPropagation}
+      onTouchStart={stopDragPropagation}
     >
       {(["auto", "standard", "wide"] as ProjectSpanOverride[]).map((opt) => (
         <button
@@ -150,29 +158,29 @@ function ProjectCardOrRow({
     </div>
   );
 
+  const dragProps = canReorder && !isOverlay ? { ...attributes, ...listeners } : {};
+
   if (view === "list") {
     return (
       <div
         ref={setNodeRef}
         style={style}
+        data-draggable={canReorder ? "true" : undefined}
         className={`studio-proj-row ui-press--surface${selected ? " is-selected" : ""}${
           isDragging ? " is-dragging" : ""
         }${isOverlay ? " is-overlay" : ""}`}
+        title={canReorder ? t("admin_drag_card_hint") : undefined}
         onClick={() => onSelect(project.id)}
+        {...dragProps}
       >
         <div className="studio-proj-row-left">
-          <button
-            type="button"
-            className="studio-icon-btn studio-icon-btn--sm studio-drag-handle ui-focus"
-            disabled={!canReorder}
-            aria-label={t("admin_drag")}
-            title={t("admin_drag")}
-            onClick={(e) => e.stopPropagation()}
-            {...attributes}
-            {...listeners}
+          <span
+            className="studio-drag-badge"
+            aria-hidden="true"
+            title={canReorder ? t("admin_drag") : undefined}
           >
             <GripIcon />
-          </button>
+          </span>
           <span className="studio-proj-idx tabular-nums">{indexLabel}</span>
           <div className="studio-proj-thumb-sm">
             {project.image ? (
@@ -187,16 +195,9 @@ function ProjectCardOrRow({
             )}
           </div>
           <div className="studio-proj-info">
-            <button
-              type="button"
-              className="studio-proj-title-btn ui-focus"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelect(project.id);
-              }}
-            >
+            <span className="studio-proj-title-btn">
               {project.title || t("admin_new_project")}
-            </button>
+            </span>
             <span className="studio-proj-meta-line">
               <span>{project.meta}</span>
               <span className="tabular-nums">· {mediaCount}</span>
@@ -204,7 +205,13 @@ function ProjectCardOrRow({
           </div>
         </div>
 
-        <div className="studio-proj-row-right" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="studio-proj-row-right"
+          onClick={stopDragPropagation}
+          onPointerDown={stopDragPropagation}
+          onMouseDown={stopDragPropagation}
+          onTouchStart={stopDragPropagation}
+        >
           {spanControl}
           <button
             type="button"
@@ -247,10 +254,13 @@ function ProjectCardOrRow({
     <article
       ref={setNodeRef}
       style={style}
+      data-draggable={canReorder ? "true" : undefined}
       className={`studio-proj-card${selected ? " is-selected" : ""}${
         isDragging ? " is-dragging" : ""
       }${isOverlay ? " is-overlay" : ""}`}
+      title={canReorder ? t("admin_drag_card_hint") : undefined}
       onClick={() => onSelect(project.id)}
+      {...dragProps}
     >
       <div className="studio-proj-card-media">
         {project.image ? (
@@ -268,16 +278,9 @@ function ProjectCardOrRow({
       </div>
 
       <div className="studio-proj-card-body">
-        <button
-          type="button"
-          className="studio-proj-title-btn ui-focus"
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(project.id);
-          }}
-        >
+        <span className="studio-proj-title-btn">
           {project.title || t("admin_new_project")}
-        </button>
+        </span>
 
         <div className="studio-proj-tags">
           {tags.slice(0, 3).map((tag) => (
@@ -288,19 +291,21 @@ function ProjectCardOrRow({
         </div>
       </div>
 
-      <div className="studio-proj-card-foot" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="studio-proj-card-foot"
+        onClick={stopDragPropagation}
+        onPointerDown={stopDragPropagation}
+        onMouseDown={stopDragPropagation}
+        onTouchStart={stopDragPropagation}
+      >
         <div className="studio-proj-foot-left">
-          <button
-            type="button"
-            className="studio-icon-btn studio-icon-btn--sm studio-drag-handle ui-focus"
-            disabled={!canReorder}
-            aria-label={t("admin_drag")}
-            title={t("admin_drag")}
-            {...attributes}
-            {...listeners}
+          <span
+            className="studio-drag-badge"
+            aria-hidden="true"
+            title={canReorder ? t("admin_drag") : undefined}
           >
             <GripIcon />
-          </button>
+          </span>
           <button
             type="button"
             className={`studio-icon-btn studio-icon-btn--sm ui-press ui-press--on-dark ui-focus${
@@ -368,7 +373,8 @@ export function ProjectsWorkspace({
   const autoSelectedOnceRef = useRef(false);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 

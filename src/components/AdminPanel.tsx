@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AdminAuthGate } from "@/components/admin/AdminAuthGate";
 import {
   AlertIcon,
+  ChartIcon,
   CheckIcon,
   CloseIcon,
   CopyIcon,
@@ -14,6 +15,7 @@ import {
 } from "@/components/admin/AdminIcons";
 import { AdminToast, type ToastMessage, type ToastTone } from "@/components/admin/AdminToast";
 import { AboutDisciplinesTab } from "@/components/admin/AboutDisciplinesTab";
+import { AnalyticsTab } from "@/components/admin/AnalyticsTab";
 import { CollaborationTab } from "@/components/admin/CollaborationTab";
 import { ProjectsWorkspace } from "@/components/admin/ProjectsWorkspace";
 import { SecurityTab } from "@/components/admin/SecurityTab";
@@ -29,7 +31,7 @@ import {
 } from "@/lib/supabase";
 import type { AdminUserInfo } from "@/lib/types";
 
-type AdminTab = "projects" | "about" | "collaboration" | "security";
+type AdminTab = "projects" | "about" | "collaboration" | "analytics" | "security";
 type AuthState = "checking" | "unauthenticated" | "authenticated";
 
 const IDLE_LOCK_MS = 30 * 60 * 1000;
@@ -260,6 +262,7 @@ export function AdminPanel() {
     { key: "projects", label: t("admin_projects"), count: projects.length },
     { key: "about", label: t("admin_laboratory") },
     { key: "collaboration", label: t("admin_contact") },
+    { key: "analytics", label: t("admin_analytics"), icon: <ChartIcon /> },
     { key: "security", label: t("admin_security"), icon: <ShieldIcon /> },
   ];
 
@@ -362,6 +365,8 @@ export function AdminPanel() {
           <AboutDisciplinesTab onToast={pushToast} />
         ) : activeTab === "collaboration" ? (
           <CollaborationTab onToast={pushToast} />
+        ) : activeTab === "analytics" ? (
+          <AnalyticsTab onToast={pushToast} />
         ) : (
           <SecurityTab
             user={user}

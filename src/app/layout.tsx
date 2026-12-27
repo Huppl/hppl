@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/i18n";
+import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { GrainOverlay } from "@/components/GrainOverlay";
 import { InteractionInit } from "@/components/InteractionInit";
 import { RevealObserver } from "@/components/RevealObserver";
@@ -61,6 +62,7 @@ export default function RootLayout({
     >
       <body>
         <LanguageProvider>
+          <AnalyticsTracker />
           <InteractionInit />
           <RevealObserver />
           <GrainOverlay />

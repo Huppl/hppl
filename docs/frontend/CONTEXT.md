@@ -50,8 +50,9 @@ All loaded families ship Cyrillic coverage (`font-synthesis: none`), with relaxe
 | `Contact` | yes | Collaboration & Contacts section consuming `useSiteContent()` (`collaboration.title`, `description`, optional availability badge, URL-sanitized contacts) |
 | `ProjectDetail` | yes | Case study (`/project/[id]`): URL/media-sanitized hero & gallery, dynamic proportional cover, contact-sheet grid/scroll toggle, accessible Lightbox with magnetic prev/next arrows, Previous/Next nav |
 | `MediaPreview` | yes | Unified URL-sanitized image/GIF/video renderer reporting natural media dimensions |
-| `AdminPanel` | yes | Darkroom Admin Studio shell: verified auth gate, 30-min idle auto-lock, measured 4-tab bar, Export Code modal, toast queue |
-| `admin/*` | yes | `AdminAuthGate`, `ProjectsWorkspace`, `ProjectInspector`, `MediaDropzone`, `AboutDisciplinesTab`, `CollaborationTab`, `SecurityTab`, `AdminToast`, `AdminIcons` |
+| `AdminPanel` | yes | Darkroom Admin Studio shell: verified auth gate, 30-min idle auto-lock, measured 5-tab bar (Projects, About, Collaboration, Analytics, Security), Export Code modal, toast queue |
+| `AnalyticsTracker` | yes | Lightweight route tracker emitting privacy-first `pageview` / `project_view` events to `/api/analytics/collect` (skips `/admin` & `/api`) |
+| `admin/*` | yes | `AdminAuthGate`, `ProjectsWorkspace` (full-card drag-and-drop), `ProjectInspector`, `MediaDropzone`, `AboutDisciplinesTab`, `CollaborationTab`, `AnalyticsTab`, `SecurityTab`, `AdminToast`, `AdminIcons` |
 | `CardErrorBoundary` | yes | Error boundary isolating individual cards in `/fresh` |
 | `GrainOverlay` | no | Fixed SVG film grain overlay (`fx:grain`) |
 

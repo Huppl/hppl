@@ -237,3 +237,12 @@ export function LinkIcon(props: IconProps) {
     </BaseIcon>
   );
 }
+
+export function ChartIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M3 13V8.5M8 13V3.5M13 13V6" />
+      <path d="M1.75 13.5H14.25" />
+    </BaseIcon>
+  );
+}
