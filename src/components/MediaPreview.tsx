@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode } from "react";
+import { sanitizeMediaUrl } from "@/lib/security";
 
 const VIDEO_EXTENSIONS = /\.(mp4|webm|mov|avi)$/i;
 const GIF_EXTENSION = /\.gif$/i;
@@ -51,14 +52,15 @@ export function MediaPreview({
   loading = "lazy",
   onNaturalSize,
 }: MediaPreviewProps): ReactNode {
-  if (!src) return null;
+  const safeSrc = sanitizeMediaUrl(src);
+  if (!safeSrc) return null;
 
-  if (isVideoUrl(src)) {
+  if (isVideoUrl(safeSrc)) {
     return (
       <video
         className={videoClassName ?? className}
         style={style}
-        src={src}
+        src={safeSrc}
         loop={loop}
         muted={muted}
         autoPlay={autoPlay}
@@ -77,7 +79,7 @@ export function MediaPreview({
     <img
       className={className}
       style={style}
-      src={src}
+      src={safeSrc}
       alt={alt}
       loading={loading}
       onLoad={(e) => {

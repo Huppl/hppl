@@ -121,8 +121,10 @@ export function InteractionInit() {
 
     // Global delegated 3D card tilt + glass sheen for [data-tilt] wrappers.
     const reducedMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const finePointerMq = window.matchMedia("(hover: hover) and (pointer: fine)");
     let reducedMotion = reducedMq.matches;
     let activeTiltEl: HTMLElement | null = null;
+    let activeMagEl: HTMLElement | null = null;
 
     const resetTilt = (el: HTMLElement | null) => {
       if (!el) return;
@@ -132,11 +134,27 @@ export function InteractionInit() {
       el.removeAttribute("data-tilt-active");
     };
 
+    const resetMagnetic = (el: HTMLElement | null) => {
+      if (!el) return;
+      el.style.setProperty("--mag-x", "0px");
+      el.style.setProperty("--mag-y", "0px");
+      el.removeAttribute("data-magnetic-active");
+    };
+
+    const clearActiveMagnetic = () => {
+      if (!activeMagEl) return;
+      resetMagnetic(activeMagEl);
+      activeMagEl = null;
+    };
+
     const handleMotionChange = (e: MediaQueryListEvent) => {
       reducedMotion = e.matches;
-      if (reducedMotion && activeTiltEl) {
-        resetTilt(activeTiltEl);
-        activeTiltEl = null;
+      if (reducedMotion) {
+        if (activeTiltEl) {
+          resetTilt(activeTiltEl);
+          activeTiltEl = null;
+        }
+        clearActiveMagnetic();
       }
     };
 
@@ -169,10 +187,53 @@ export function InteractionInit() {
       el.setAttribute("data-tilt-active", "true");
     };
 
+    const handleMagneticMove = (event: PointerEvent) => {
+      if (reducedMotion || !finePointerMq.matches || event.pointerType !== "mouse") {
+        clearActiveMagnetic();
+        return;
+      }
+      const el =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>("[data-magnetic]")
+          : null;
+      if (activeMagEl && activeMagEl !== el) {
+        resetMagnetic(activeMagEl);
+      }
+      if (!el || isDisabled(el)) {
+        activeMagEl = null;
+        return;
+      }
+      activeMagEl = el;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const maxPx = Number(el.getAttribute("data-magnetic")) || 5;
+      const prevX = parseFloat(el.style.getPropertyValue("--mag-x")) || 0;
+      const prevY = parseFloat(el.style.getPropertyValue("--mag-y")) || 0;
+      const cx = rect.left - prevX + rect.width / 2;
+      const cy = rect.top - prevY + rect.height / 2;
+      const nx = clamp((event.clientX - cx) / (rect.width / 2), -1, 1);
+      const ny = clamp((event.clientY - cy) / (rect.height / 2), -1, 1);
+      el.style.setProperty("--mag-x", `${(nx * maxPx).toFixed(2)}px`);
+      el.style.setProperty("--mag-y", `${(ny * maxPx).toFixed(2)}px`);
+      el.setAttribute("data-magnetic-active", "true");
+    };
+
     const clearActiveTilt = () => {
       if (!activeTiltEl) return;
       resetTilt(activeTiltEl);
       activeTiltEl = null;
+    };
+
+    const clearPointerEffects = () => {
+      clearActiveTilt();
+      clearActiveMagnetic();
+    };
+
+    const handleMagneticFocusOut = (event: FocusEvent) => {
+      if (activeMagEl && event.target === activeMagEl) {
+        clearActiveMagnetic();
+      }
+      handleFocusOut(event);
     };
 
     reducedMq.addEventListener("change", handleMotionChange);
@@ -180,12 +241,13 @@ export function InteractionInit() {
     window.addEventListener("pointerup", handlePointerUp, { passive: true });
     window.addEventListener("pointercancel", handlePointerUp, { passive: true });
     document.addEventListener("pointermove", handleTiltMove, { passive: true });
-    document.addEventListener("pointerleave", clearActiveTilt, { passive: true });
-    window.addEventListener("blur", clearActiveTilt);
-    window.addEventListener("scroll", clearActiveTilt, { passive: true });
+    document.addEventListener("pointermove", handleMagneticMove, { passive: true });
+    document.addEventListener("pointerleave", clearPointerEffects, { passive: true });
+    window.addEventListener("blur", clearPointerEffects);
+    window.addEventListener("scroll", clearPointerEffects, { passive: true });
     document.addEventListener("keydown", handleKey);
     document.addEventListener("keyup", handleKey);
-    document.addEventListener("focusout", handleFocusOut);
+    document.addEventListener("focusout", handleMagneticFocusOut);
 
     return () => {
       reducedMq.removeEventListener("change", handleMotionChange);
@@ -193,13 +255,14 @@ export function InteractionInit() {
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("pointercancel", handlePointerUp);
       document.removeEventListener("pointermove", handleTiltMove);
-      document.removeEventListener("pointerleave", clearActiveTilt);
-      window.removeEventListener("blur", clearActiveTilt);
-      window.removeEventListener("scroll", clearActiveTilt);
+      document.removeEventListener("pointermove", handleMagneticMove);
+      document.removeEventListener("pointerleave", clearPointerEffects);
+      window.removeEventListener("blur", clearPointerEffects);
+      window.removeEventListener("scroll", clearPointerEffects);
       document.removeEventListener("keydown", handleKey);
       document.removeEventListener("keyup", handleKey);
-      document.removeEventListener("focusout", handleFocusOut);
-      clearActiveTilt();
+      document.removeEventListener("focusout", handleMagneticFocusOut);
+      clearPointerEffects();
       for (const timerId of activeTimers) {
         clearTimeout(timerId);
       }

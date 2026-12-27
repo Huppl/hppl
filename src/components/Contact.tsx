@@ -3,47 +3,50 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLang } from "@/lib/i18n";
+import { sanitizeExternalUrl } from "@/lib/security";
+import { pickLocalized } from "@/lib/site-content";
+import { useSiteContent } from "@/lib/site-store";
 import { fixWidows } from "@/lib/typograf";
-import { sbFetchContacts } from "@/lib/supabase";
-import { DEFAULT_CONTACTS } from "@/data/site";
-import type { Contact as ContactType } from "@/lib/types";
 
 function stripMailto(url: string): string {
   return url.replace(/^mailto:/i, "").trim();
-}
-
-function isExternalUrl(url: string): boolean {
-  return /^https?:\/\//i.test(url.trim());
 }
 
 function formatDisplayHandle(url: string): string {
   const trimmed = url.trim();
   if (!trimmed || trimmed === "#") return "";
   if (/^mailto:/i.test(trimmed)) return stripMailto(trimmed);
+  if (/^tel:/i.test(trimmed)) return trimmed.replace(/^tel:/i, "").trim();
   return trimmed
     .replace(/^https?:\/\/(www\.)?/i, "")
     .replace(/\/$/, "");
 }
 
 export function Contact() {
-  const { t } = useLang();
-  const [contacts, setContacts] = useState<ContactType[]>(DEFAULT_CONTACTS);
+  const { lang, t } = useLang();
+  const { siteContent, contacts } = useSiteContent();
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    sbFetchContacts()
-      .then((list) => {
-        if (list.length) setContacts(list);
-      })
-      .catch((e) => console.error("Contacts load failed:", e));
-  }, []);
 
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, []);
+
+  const title = fixWidows(
+    pickLocalized(siteContent.collaboration.title, lang, t("contact_title")),
+  );
+  const description = fixWidows(
+    pickLocalized(
+      siteContent.collaboration.description,
+      lang,
+      t("contact_desc"),
+    ),
+  );
+  const availText = siteContent.collaboration.availabilityEnabled
+    ? pickLocalized(siteContent.collaboration.availabilityText, lang, "")
+    : "";
 
   const handleCopy = async (id: number, email: string) => {
     try {
@@ -75,8 +78,14 @@ export function Contact() {
       <section id="contact" className="contact-section">
         <div className="container">
           <div className="contact-header" data-reveal="fade-up">
-            <h2 className="section-heading">{t("contact_title")}</h2>
-            <p className="contact-desc">{t("contact_desc")}</p>
+            <h2 className="section-heading">{title}</h2>
+            <p className="contact-desc">{description}</p>
+            {availText ? (
+              <p className="contact-availability">
+                <span className="status-dot" aria-hidden="true" />
+                <span>{fixWidows(availText)}</span>
+              </p>
+            ) : null}
           </div>
 
           <div
@@ -85,10 +94,14 @@ export function Contact() {
             style={{ "--reveal-delay": "80ms" } as React.CSSProperties}
           >
             {contacts.map((c) => {
-              const url = (c.url || "").trim();
-              const isMailto = /^mailto:/i.test(url);
-              const external = isExternalUrl(url);
-              const handle = formatDisplayHandle(url);
+              const safeUrl = sanitizeExternalUrl(c.url, {
+                allowMailto: true,
+                allowTel: true,
+              });
+              if (!safeUrl) return null;
+              const isMailto = /^mailto:/i.test(safeUrl);
+              const external = /^https?:\/\//i.test(safeUrl);
+              const handle = formatDisplayHandle(safeUrl);
               const label = (c.label || "").trim() || t("contact_fallback");
               const showRightHandle =
                 handle && handle.toLowerCase() !== label.toLowerCase();
@@ -98,7 +111,7 @@ export function Contact() {
                 <div key={c.id} className="contact-row">
                   <a
                     className="contact-row-link ui-press ui-press--on-dark ui-press--surface ui-focus"
-                    href={url || "#"}
+                    href={safeUrl}
                     target={external ? "_blank" : undefined}
                     rel={external ? "noopener noreferrer" : undefined}
                   >
@@ -127,7 +140,7 @@ export function Contact() {
                       className="contact-copy-btn ui-press ui-press--on-dark ui-focus"
                       data-copied={isCopied ? "true" : undefined}
                       aria-live="polite"
-                      onClick={() => handleCopy(c.id, stripMailto(url))}
+                      onClick={() => handleCopy(c.id, stripMailto(safeUrl))}
                     >
                       <span
                         className="ui-swap"

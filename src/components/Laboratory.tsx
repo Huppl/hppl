@@ -1,32 +1,58 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useLang } from "@/lib/i18n";
+import { pickLocalized } from "@/lib/site-content";
+import { useSiteContent } from "@/lib/site-store";
 import { fixWidows } from "@/lib/typograf";
-import { sbFetchLaboratory } from "@/lib/supabase";
-import { CATEGORIES, DEFAULT_LABORATORY } from "@/data/site";
 import type { CategoryValue } from "@/lib/types";
 
 export function Laboratory() {
-  const { t } = useLang();
-  const [content, setContent] = useState<string>(DEFAULT_LABORATORY);
+  const { lang, t } = useLang();
+  const { siteContent } = useSiteContent();
 
-  useEffect(() => {
-    sbFetchLaboratory()
-      .then((lab) => {
-        if (lab.content) setContent(lab.content);
-      })
-      .catch((e) => console.error("Laboratory load failed:", e));
-  }, []);
+  const heading = fixWidows(
+    pickLocalized(siteContent.about.title, lang, t("laboratory_title")),
+  );
 
-  const paragraphs = (content || t("laboratory_studying"))
+  const facts = siteContent.about.facts
+    .map((fact) => ({
+      id: fact.id,
+      label: pickLocalized(fact.label, lang, ""),
+      value: pickLocalized(fact.value, lang, ""),
+    }))
+    .filter((fact) => Boolean(fact.label || fact.value));
+
+  const paragraphs = pickLocalized(
+    siteContent.about.bio,
+    lang,
+    t("laboratory_studying"),
+  )
     .split(/\n{2,}/)
     .map((p) => p.trim())
     .filter(Boolean);
 
-  const handleSelectDiscipline = (cat: CategoryValue) => {
+  const disciplinesHeading = fixWidows(
+    pickLocalized(
+      siteContent.disciplinesHeading,
+      lang,
+      t("about_disciplines"),
+    ),
+  );
+
+  const visibleDisciplines = siteContent.disciplines
+    .filter((d) => d.visible)
+    .map((d) => ({
+      id: d.id,
+      filterCategory: d.filterCategory,
+      label: pickLocalized(d.label, lang, d.filterCategory || ""),
+    }))
+    .filter((d) => Boolean(d.label));
+
+  const handleSelectDiscipline = (cat: CategoryValue | "") => {
     if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("hpl:filter", { detail: cat }));
+      window.dispatchEvent(
+        new CustomEvent("hpl:filter", { detail: cat || "all" }),
+      );
     }
   };
 
@@ -37,22 +63,18 @@ export function Laboratory() {
         <div className="container">
           <div className="about-grid">
             <div className="about-left" data-reveal="fade-up">
-              <h2 className="section-heading">{t("laboratory_title")}</h2>
+              <h2 className="section-heading">{heading}</h2>
 
-              <dl className="about-facts">
-                <div className="about-fact-row">
-                  <dt>{t("about_practice_label")}</dt>
-                  <dd>{t("about_practice_value")}</dd>
-                </div>
-                <div className="about-fact-row">
-                  <dt>{t("about_location_label")}</dt>
-                  <dd>{t("about_location_value")}</dd>
-                </div>
-                <div className="about-fact-row">
-                  <dt>{t("about_base_label")}</dt>
-                  <dd>{t("about_base_value")}</dd>
-                </div>
-              </dl>
+              {facts.length > 0 ? (
+                <dl className="about-facts">
+                  {facts.map((fact) => (
+                    <div key={fact.id} className="about-fact-row">
+                      <dt>{fixWidows(fact.label)}</dt>
+                      <dd>{fixWidows(fact.value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
             </div>
 
             <div
@@ -66,23 +88,25 @@ export function Laboratory() {
                 ))}
               </div>
 
-              <div className="about-disciplines">
-                <span className="about-disciplines-label">
-                  {t("about_disciplines")}
-                </span>
-                <div className="about-discipline-list fx-dim-siblings">
-                  {CATEGORIES.map((cat) => (
-                    <a
-                      key={cat.value}
-                      href="#archive"
-                      className="about-discipline-link ui-press ui-press--on-dark ui-focus"
-                      onClick={() => handleSelectDiscipline(cat.value)}
-                    >
-                      <span>{t(cat.i18nKey)}</span>
-                    </a>
-                  ))}
+              {visibleDisciplines.length > 0 ? (
+                <div className="about-disciplines">
+                  <span className="about-disciplines-label">
+                    {disciplinesHeading}
+                  </span>
+                  <div className="about-discipline-list fx-dim-siblings">
+                    {visibleDisciplines.map((d) => (
+                      <a
+                        key={d.id}
+                        href="#archive"
+                        className="about-discipline-link ui-press ui-press--on-dark ui-focus"
+                        onClick={() => handleSelectDiscipline(d.filterCategory)}
+                      >
+                        <span>{fixWidows(d.label)}</span>
+                      </a>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              ) : null}
             </div>
           </div>
         </div>

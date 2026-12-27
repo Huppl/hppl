@@ -1,62 +1,57 @@
 # CONTEXT — Data & Admin
 
-How project/laboratory/contact content is stored, read, and edited.
+How project/laboratory/contact/display content is stored, secured, read, and edited.
 
 > Update this file when you change the Supabase schema, the fallback data shape,
 > or the admin flow.
 
 ## Two sources, one fallback
 
-1. **Supabase** (primary) — tables `projects`, `laboratory` (shown as "About me"), `contacts`.
-2. **Static files** (fallback) — `src/data/projects.ts` (`PROJECTS_DEFAULT`) and
-   `src/data/site.ts` (`DEFAULT_LABORATORY`, `DEFAULT_CONTACTS`, `CATEGORIES`).
+1. **Supabase** (primary) — tables `projects`, `laboratory` (stores `SiteContentConfig` v2 JSON), `contacts`.
+2. **Static files** (fallback) — `src/data/projects.ts` (`PROJECTS_DEFAULT`), `src/data/site.ts` (`DEFAULT_LABORATORY`, `DEFAULT_CONTACTS`, `CATEGORIES`), and `src/lib/site-content.ts` (`DEFAULT_SITE_CONTENT`).
 
 Supabase is **optional**. If `NEXT_PUBLIC_SUPABASE_URL` /
 `NEXT_PUBLIC_SUPABASE_ANON_KEY` are unset, `src/lib/supabase.ts` exports `sb =
-null`; every read returns empty and callers fall back to the static data, every
-write is a no-op. The site is fully browsable with no Supabase configured — you
-just can't use the admin panel.
+null`; reads fall back to static data, writes return `{ ok: false, error }`.
+The site is fully browsable with no Supabase configured.
 
 ## Supabase tables
 
-- `projects`: `id`, `title`, `meta`, `category`, `image`, `description`,
-  `link?`, `sort_order?`, `updated_at`. `category` is one of the `CATEGORIES`
-  values in `src/data/site.ts` (`3d web branding art ai type motion`).
-- `laboratory`: single row `id = 1`, `content`, `updated_at`. Shown as "About me"
-  in the UI (the table name stays `laboratory` internally).
-- `contacts`: `id`, `label`, `url`, `sort_order?`.
+- `projects`: `id`, `title`, `meta`, `category`, `tags`, `image`, `gallery` (`text[]` of plain URL strings), `description`, `external_url?`, `order_index?`, `sort_order?`, `is_pinned`, `created_at`, `updated_at`.
+- `laboratory`: single row `id = 1`, `content`, `updated_at`. Stores `SiteContentConfig` (`__hpl_v: 2` JSON) containing editable localized `about` (heading, bio, facts), `disciplinesHeading` + `disciplines` (visibility & linked archive filter), `collaboration` (heading, description, optional availability status), and `display` (`defaultArchiveView`, `archiveGridDensity`, `stageAutoplay`, `projectSpanOverrides`). **Backward-compatible:** legacy plain-text prose in `content` parses directly into `about.bio.ru`.
+- `contacts`: `id`, `label`, `url`, `sort_order?`, `created_at`, `updated_at`.
 
-Row-level security gates **writes** to the admin user (`NEXT_PUBLIC_ADMIN_EMAIL`).
-The anon/publishable key is safe in the browser by design.
+Row-level security gates **writes** to the verified admin account (`supabase/security-rls.sql`). The anon/publishable key is public by design. **`NEXT_PUBLIC_ADMIN_EMAIL` has been removed** so the admin email is never bundled into client JS.
 
-Types are in `src/lib/types.ts`; the typed data-access functions
-(`sbFetchProjects`, `sbUpdateProject`, `sbSignIn`, …) are in `src/lib/supabase.ts`.
+## Critical write & auth fixes
 
-## The admin panel
+- **`sbSaveLaboratory()`**: updates row `id = 1` first (`update().eq("id", 1).select("id").maybeSingle()`) and inserts only if no row exists. Previously `.upsert()` could fail under RLS when only `UPDATE` (not `INSERT`) was allowed.
+- **Structured results**: all mutations return `DbResult<T>` (`{ ok, data?, error? }`) and enforce strict column allowlists plus URL sanitization (`src/lib/security.ts`).
+- **Server-verified sessions**: `sbIsAuthenticated()` and `sbGetAuthenticatedUser()` call `supabase.auth.getUser()`. Tokens persist in `sessionStorage` (cleared on tab close).
+- **Hardened uploads**: `sbUploadImage()` validates MIME type and size via `validateUploadFile()` (blocks `image/svg+xml` and HTML; max 15 MB images / 50 MB videos), derives extension strictly from MIME type, and uses `crypto.getRandomValues` (`randomHexId`).
 
-- Bottom-right `ADMIN` button. It signs in via Supabase Auth
-  (`ADMIN_EMAIL` + the password you type) and opens a side panel.
-- **Home** (`AdminPanel`): three tabs — projects, laboratory, contacts. Edits
-  write straight to Supabase and update the on-screen list live (shared
-  `ProjectsProvider`).
-- **Project page** (`ProjectDetail`): edits the single current project.
-- Without Supabase configured, sign-in fails and the panel does nothing.
+## Server API routes (`src/app/api/admin/`)
 
-## Making edits permanent for everyone WITHOUT Supabase
+- `POST /api/admin/login` — verifies CSRF same-origin, enforces brute-force rate limit (5 failed attempts / 15 min per hashed IP & email), enforces optional server-only `ADMIN_ALLOWED_EMAIL`, signs in via ephemeral Supabase client, double-checks via `auth.getUser()`, sets HMAC-signed `HttpOnly; SameSite=Strict` cookie (`hpl_admin_session`), and returns `{ access_token, refresh_token, user }` with `Cache-Control: no-store`.
+- `POST /api/admin/logout` — verifies same-origin, performs best-effort sign-out, clears cookie.
+- `GET /api/admin/security-check` — requires valid `Authorization: Bearer <token>`, returns live Supabase read counts and `SecurityCheckReport`.
 
-The admin panel's **"Export code"** button copies the current project list as a
-`PROJECTS_DEFAULT = [...]` array. Paste it into `src/data/projects.ts` and commit
-— that's the static fallback everyone sees. This is the intended flow when you're
-not running Supabase, and it's the most agent-friendly path: **projects are just a
-TypeScript file you can edit directly.**
+## The Admin Studio (`/admin`)
+
+Modular Darkroom Monograph workspace (`src/components/AdminPanel.tsx` + `src/components/admin/*`) mounted inside `ProjectsProvider` + `SiteContentProvider`:
+
+1. **Проекты** (`ProjectsWorkspace`, `ProjectInspector`, `MediaDropzone`) — collapsible site display settings (`defaultArchiveView`, `archiveGridDensity`, `stageAutoplay`), search & filter, visual grid / compact list, two independent `@dnd-kit` groups (`Витрина / Закреплённые` vs `Архив`), keyboard ↑/↓ buttons, per-card span override (`Авто` / `1 кол.` / `2 кол.`), sticky desktop / slide-over mobile inspector, cover & gallery drag-and-drop queues with failed-only retry, inline 2-step delete, and static `Export code` dialog.
+2. **Обо мне и направления** (`AboutDisciplinesTab`) — RU/EN editor for heading, bio, reorderable facts, and visible/filter-linked disciplines.
+3. **Сотрудничество** (`CollaborationTab`) — RU/EN editor for collaboration heading/description/availability + reorderable `contacts` table with live URL validation.
+4. **Безопасность** (`SecurityTab`) — active session info, 30-min inactivity lock, sign-out everywhere, live `/api/admin/security-check` & `HEAD /admin` headers inspection, MFA status, and copyable RLS SQL checklist.
 
 ## Env vars
 
-| Var | Purpose |
-|-----|---------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Publishable (anon) key — public by design |
-| `NEXT_PUBLIC_ADMIN_EMAIL` | The Supabase Auth user allowed to write |
+| Var | Scope | Purpose |
+|-----|-------|---------|
+| `NEXT_PUBLIC_SUPABASE_URL` | public (build-time) | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | public (build-time) | Publishable (anon) key |
+| `ADMIN_ALLOWED_EMAIL` | server-only (optional) | Comma-separated allowed admin email(s) checked by `/api/admin/*` |
+| `ADMIN_COOKIE_SECRET` | server-only (optional) | HMAC secret for `hpl_admin_session` cookie (ephemeral CSPRNG fallback) |
 
-They live in `.env.production` (committed, publishable only) for builds and
-`.env.local` for local dev. See ../deployment/CONTEXT.md.
+See [docs/SECURITY.md](../SECURITY.md) and `supabase/security-rls.sql`.
