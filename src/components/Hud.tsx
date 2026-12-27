@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLang } from "@/lib/i18n";
+import { PENDING_HASH_KEY, SCROLL_TO_EVENT } from "@/components/HashScrollManager";
 
 const NAV_ITEMS = [
   { key: "works", href: "/#works", sectionId: "works" },
@@ -178,6 +179,35 @@ export function Hud() {
     return pathname === "/" && activeSection === item.sectionId;
   };
 
+  const handleSectionLinkClick = (
+    e: MouseEvent<HTMLAnchorElement>,
+    sectionId: string,
+  ) => {
+    setNavOpen(false);
+    // Let browser handle modified clicks (new tab / window).
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    if (pathname === "/") {
+      e.preventDefault();
+      const nextHash = `#${sectionId}`;
+      if (window.location.hash !== nextHash) {
+        window.history.pushState(null, "", `/${nextHash}`);
+      }
+      window.dispatchEvent(
+        new CustomEvent(SCROLL_TO_EVENT, {
+          detail: { id: sectionId, smooth: true },
+        }),
+      );
+      return;
+    }
+    try {
+      window.sessionStorage.setItem(PENDING_HASH_KEY, sectionId);
+    } catch {
+      // Ignore storage errors; URL hash still carries the target.
+    }
+  };
+
   const renderLangSwitch = () => (
     <div
       className="lang-switch"
@@ -255,14 +285,16 @@ export function Hud() {
                     {content}
                   </Link>
                 ) : (
-                  <a
+                  <Link
                     key={item.key}
                     href={item.href}
+                    scroll={false}
                     className={sharedClass}
                     aria-current={active ? "location" : undefined}
+                    onClick={(e) => handleSectionLinkClick(e, item.sectionId)}
                   >
                     {content}
-                  </a>
+                  </Link>
                 );
               })}
             </nav>
@@ -342,14 +374,15 @@ export function Hud() {
                     <span>{t(item.key)}</span>
                   </Link>
                 ) : (
-                  <a
+                  <Link
                     key={item.key}
                     href={item.href}
+                    scroll={false}
                     className="mobile-nav-link ui-dim ui-focus"
-                    onClick={() => setNavOpen(false)}
+                    onClick={(e) => handleSectionLinkClick(e, item.sectionId)}
                   >
                     <span>{t(item.key)}</span>
-                  </a>
+                  </Link>
                 );
               })}
             </nav>

@@ -429,7 +429,7 @@ function buildProjectPayload(
   if (fields.external_url !== undefined) {
     const rawExt = (fields.external_url ?? "").trim();
     if (!rawExt) {
-      payload.external_url = null;
+      payload.external_url = "";
     } else {
       const safe = sanitizeExternalUrl(rawExt);
       if (!safe) return { ok: false, error: "Invalid external URL. Use https:// or http://." };
